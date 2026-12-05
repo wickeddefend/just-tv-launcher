@@ -344,6 +344,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             }.collect { AirPlayStatus.publish(it) }
         }
         lifecycleScope.launch {
+            combine(_videoPlaybackActive, _mirroringActive) { video, mirror -> video || mirror }
+                .collect { AirPlayStatus.publishCastActive(it) }
+        }
+        lifecycleScope.launch {
             val musicVisible = combine(_audioOnly, _connectionCount, _videoPlaybackActive, _mirroringActive) {
                 audio, senders, video, mirror -> audio && senders > 0 && !video && !mirror
             }
@@ -393,10 +397,17 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_START_SERVER) {
-            promoteToForeground()
-            _startServer(ensureServiceStarted = false)
-            if (_serverState.value != ServerState.RUNNING) stopSelf(startId)
+        when (intent?.action) {
+            ACTION_START_SERVER -> {
+                promoteToForeground()
+                _startServer(ensureServiceStarted = false)
+                if (_serverState.value != ServerState.RUNNING) stopSelf(startId)
+            }
+            AirPlayStatus.ACTION_STOP_SERVER -> if (!AirPlayStatus.isReceiverEnabled(this)) {
+                stopServer()
+                AirPlayStatus.publishCastActive(false)
+                AirPlayStatus.publish(AirPlayStatus.State.UNAVAILABLE)
+            }
         }
         return START_NOT_STICKY
     }
@@ -406,7 +417,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     private fun _startServer(ensureServiceStarted: Boolean) {
-        if (_serverState.value == ServerState.RUNNING) return
+        if (_serverState.value == ServerState.RUNNING || !AirPlayStatus.isReceiverEnabled(this)) return
         if (!hasLocalNetwork()) {
             log("Local network permission denied")
             _failStart()
@@ -670,6 +681,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     override fun onDestroy() {
         AirPlayMusic.clear()
+        AirPlayStatus.publishCastActive(false)
         AirPlayStatus.publish(AirPlayStatus.State.UNAVAILABLE)
         stopServer()
         dacpPlayer.release()
@@ -1203,8 +1215,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private fun launchMainActivity() {
         Handler(Looper.getMainLooper()).post {
+            if (!AirPlayStatus.isReceiverEnabled(this) || !shouldLaunchOnConnect() ||
+                (!_videoPlaybackActive.value && !_mirroringActive.value)) return@post
             val launchIntent = Intent(this, MainActivity::class.java)
-                .putExtra(MainActivity.EXTRA_OPENED_BY_CAST, true)
+                .putExtra(AirPlayStatus.EXTRA_OPENED_BY_CAST, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 startActivity(launchIntent)
@@ -1246,7 +1260,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         const val ACTION_PLAY_PAUSE = "io.github.jqssun.airplay.PLAY_PAUSE"
         const val ACTION_NEXT = "io.github.jqssun.airplay.NEXT"
         const val ACTION_PREV = "io.github.jqssun.airplay.PREV"
-        const val ACTION_START_SERVER = "io.github.jqssun.airplay.START_SERVER"
+        const val ACTION_START_SERVER = AirPlayStatus.ACTION_START_SERVER
         // shared with dpad/double-tap seeks
         const val VIDEO_SEEK_STEP_MS = 10_000L
         const val VIDEO_POLL_PENDING_TIMEOUT_MS = 3_000L

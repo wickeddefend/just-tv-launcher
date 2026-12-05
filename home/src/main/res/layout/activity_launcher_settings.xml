@@ -108,6 +108,11 @@
         </LinearLayout>
 
         <TextView
+            android:id="@+id/airplayFeatureChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="18dp" />
+
+        <TextView
             android:id="@+id/screensaverSystemChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="18dp" />

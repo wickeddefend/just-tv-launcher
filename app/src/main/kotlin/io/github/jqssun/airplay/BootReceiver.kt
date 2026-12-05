@@ -4,6 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import androidx.core.content.ContextCompat
+import com.gathin.tvhome.AirPlayStatus
 import io.github.jqssun.airplay.service.AirPlayService
 
 class BootReceiver : BroadcastReceiver() {
@@ -12,7 +13,7 @@ class BootReceiver : BroadcastReceiver() {
             intent.action != "android.intent.action.QUICKBOOT_POWERON") return
 
         val prefs = context.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-        if (!prefs[Prefs.BOOT_AUTO_START]) return
+        if (!prefs[Prefs.BOOT_AUTO_START] || !AirPlayStatus.isReceiverEnabled(context)) return
 
         val serviceIntent = Intent(context, AirPlayService::class.java)
             .setAction(AirPlayService.ACTION_START_SERVER)

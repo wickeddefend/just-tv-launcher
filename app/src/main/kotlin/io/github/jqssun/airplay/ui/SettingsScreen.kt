@@ -6,6 +6,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
@@ -154,30 +155,18 @@ fun SettingsScreen(viewModel: MainViewModel) {
             lifecycleOwner.lifecycle.addObserver(observer)
             onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
         }
-        val needsOverlayPermission = launchOnConnect && !hasOverlayPermission
-        val autoLaunch = launchOnConnect && hasOverlayPermission
-        ListItem(
-            modifier = Modifier
-                .dpadFocus(RectangleShape)
-                .toggleable(
-                    value = autoLaunch,
-                    role = Role.Switch,
-                    onValueChange = {
-                        viewModel.set(Prefs.LAUNCH_ON_CONNECT, it)
-                        if (it && !canAutoLaunch(ctx)) _openOverlaySettings(ctx)
-                    }
-                ),
-            headlineContent = { Text(stringResource(R.string.setting_launch_on_connect)) },
-            supportingContent = {
-                Text(stringResource(
-                    if (needsOverlayPermission) R.string.setting_launch_on_connect_no_permission
-                    else R.string.setting_launch_on_connect_desc
-                ))
-            },
-            trailingContent = {
-                Switch(checked = autoLaunch, onCheckedChange = null)
-            }
+        SettingSwitch(
+            title = stringResource(R.string.setting_launch_on_connect),
+            description = stringResource(R.string.setting_launch_on_connect_desc),
+            checked = launchOnConnect,
+            onCheckedChange = { viewModel.set(Prefs.LAUNCH_ON_CONNECT, it) }
         )
+        if (launchOnConnect && !hasOverlayPermission) {
+            ListItem(
+                modifier = Modifier.dpadFocus(RectangleShape).clickable { _openOverlaySettings(ctx) },
+                headlineContent = { Text(stringResource(R.string.setting_launch_on_connect_no_permission)) }
+            )
+        }
 
         SettingSwitch(
             title = stringResource(R.string.setting_close_cast_window),
