@@ -35,3 +35,7 @@ The current debug build targets 32-bit ARM (`armeabi-v7a`), requires Android 8 (
 - The combined app and this fork's integration changes are distributed under **GPL-3.0-only**, retaining the receiver's GPL v3 licensing. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) for the separately licensed code, fonts, icons and photos.
 
 Not affiliated with Apple or the upstream projects. AirPlay and the other marks visible in screenshots belong to their respective owners.
+
+## Debug downloads
+
+[GitHub Releases](https://github.com/wickeddefend/just-tv-launcher/releases) provides ARMv7 debug APKs as prereleases. GitHub Actions runs tests and builds an APK on pull requests and pushes to `main`; a `v*` tag also publishes the APK, checksums and corresponding source. A CI runner can generate a different debug signing key for each build. Android will not install one over an existing app signed with a different key, so back up your launcher settings before reinstalling. Use the same local build environment to keep your local signing key between updates.
