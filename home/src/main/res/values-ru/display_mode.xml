@@ -4,4 +4,5 @@
     <string name="display_mode_night">Ночь</string>
     <string name="display_mode_selected">Выбран</string>
     <string name="display_mode_failed">Тема изменилась. Подсветка телевизора осталась прежней.</string>
+    <string name="display_mode_quick_menu">Режим экрана в быстром меню · %1$s</string>
 </resources>
