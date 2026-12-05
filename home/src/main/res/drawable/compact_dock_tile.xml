@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<selector xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:state_focused="true">
+        <shape>
+            <corners android:radius="@dimen/compact_dock_tile_radius" />
+            <gradient android:angle="270" android:startColor="#997C828A" android:endColor="#70646A71" />
+        </shape>
+    </item>
+    <item android:drawable="@android:color/transparent" />
+</selector>
