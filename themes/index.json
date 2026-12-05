@@ -70,6 +70,21 @@
           "sha256": "0c4c0d4f9a08b71fdd9499ef3b31e06964db6254a18baa1c18f0f76859a30df4"
         }
       ]
+    },
+    {
+      "name": "Starlight Dock",
+      "preview": "starlight-dock/screenshot.png",
+      "slug": "starlight-dock",
+      "files": [
+        {
+          "path": "config.json",
+          "sha256": "0f2e0586ce5b027a4897394b8ad0bf30f81c5b13cd133627a130b0053ea4434c"
+        },
+        {
+          "path": "wallpaper.jpg",
+          "sha256": "cf464e0f21a6501ece0b8170ed0977ff7dbc0bce703e9dcde0311e36d6e5d4e5"
+        }
+      ]
     }
   ]
 }
