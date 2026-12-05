@@ -16,4 +16,18 @@
     <string name="theme_catalog_preview_unavailable">Превью недоступно.</string>
     <string name="theme_catalog_preview_description">Скриншот темы «%1$s»</string>
     <string name="theme_catalog_install">Установить</string>
+    <string name="theme_picker_back">‹ Настройки</string>
+    <string name="theme_picker_local">На телевизоре</string>
+    <string name="theme_picker_available">Из каталога</string>
+    <string name="theme_picker_current">Текущая тема</string>
+    <string name="theme_picker_saved">Установлена · OK чтобы применить</string>
+    <string name="theme_picker_saved_manage">Установлена · OK чтобы применить · удержание для удаления</string>
+    <string name="theme_picker_fetch">↓ Скачать</string>
+    <string name="theme_picker_retry">Повторить загрузку каталога</string>
+    <string name="theme_picker_apply">Применить тему</string>
+    <string name="theme_picker_apply_confirm">Применить тему «%1$s» к главному экрану?</string>
+    <string name="theme_picker_download_ready">Тема скачана. Нажмите OK, чтобы применить.</string>
+    <string name="theme_picker_preview_wallpaper">Превью обоев</string>
+    <string name="theme_picker_default">Тема по умолчанию</string>
+    <string name="theme_picker_all_saved">Все темы из каталога уже установлены.</string>
 </resources>

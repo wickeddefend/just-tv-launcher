@@ -37,6 +37,7 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
+    private static final int THEME_PICKER_REQUEST = 702;
     private static final String SAVED_CATEGORY = "settings_category";
     private SharedPreferences choices;
     private final TextView[] columnChoices = new TextView[4];
@@ -176,7 +177,8 @@ public final class LauncherSettingsActivity extends Activity {
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
         toolbarButtonsChoice.setOnClickListener(v -> showToolbarButtonsPicker());
         themeChoice = findViewById(R.id.themeLibraryChoice);
-        themeChoice.setOnClickListener(v -> ThemeLibrary.show(this, this::themeChanged));
+        themeChoice.setOnClickListener(v -> startActivityForResult(
+                new Intent(this, ThemePickerActivity.class), THEME_PICKER_REQUEST));
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -388,9 +390,9 @@ public final class LauncherSettingsActivity extends Activity {
                 .show();
     }
 
-    private void themeChanged() {
-        changed();
-        finish();
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == THEME_PICKER_REQUEST && resultCode == RESULT_OK) recreate();
     }
 
     private void showWallpaperPicker() {

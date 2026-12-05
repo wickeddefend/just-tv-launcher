@@ -16,4 +16,18 @@
     <string name="theme_catalog_preview_unavailable">No preview available.</string>
     <string name="theme_catalog_preview_description">%1$s theme screenshot</string>
     <string name="theme_catalog_install">Install</string>
+    <string name="theme_picker_back">‹ Settings</string>
+    <string name="theme_picker_local">On this TV</string>
+    <string name="theme_picker_available">From the catalog</string>
+    <string name="theme_picker_current">Current theme</string>
+    <string name="theme_picker_saved">Installed · OK to apply</string>
+    <string name="theme_picker_saved_manage">Installed · OK to apply · hold OK to remove</string>
+    <string name="theme_picker_fetch">↓ Download</string>
+    <string name="theme_picker_retry">Retry catalog</string>
+    <string name="theme_picker_apply">Apply theme</string>
+    <string name="theme_picker_apply_confirm">Apply “%1$s” to the Home screen?</string>
+    <string name="theme_picker_download_ready">Theme downloaded. Press OK to apply it.</string>
+    <string name="theme_picker_preview_wallpaper">Wallpaper preview</string>
+    <string name="theme_picker_default">Default theme</string>
+    <string name="theme_picker_all_saved">All catalog themes are installed.</string>
 </resources>
