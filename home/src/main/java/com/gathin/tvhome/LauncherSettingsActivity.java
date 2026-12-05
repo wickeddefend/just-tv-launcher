@@ -29,6 +29,8 @@ import java.util.List;
 
 /** Remote-friendly settings owned by the launcher; system settings stay one row away. */
 public final class LauncherSettingsActivity extends Activity {
+    private Runnable refreshAirPlayPermissions = () -> {};
+
     @Override
     protected void attachBaseContext(android.content.Context base) {
         super.attachBaseContext(LauncherLocale.wrap(base));   // locale
@@ -157,8 +159,12 @@ public final class LauncherSettingsActivity extends Activity {
         }
         Switch airPlayFeature = findViewById(R.id.airplayFeatureChoice);
         airPlayFeature.setChecked(AirPlayStatus.isFeatureEnabled(this));
-        airPlayFeature.setOnCheckedChangeListener((view, enabled) ->
-                AirPlayStatus.setFeatureEnabled(this, enabled));
+        showAirPlayOptions(airPlayFeature.isChecked());
+        airPlayFeature.setOnCheckedChangeListener((view, enabled) -> {
+            AirPlayStatus.setFeatureEnabled(this, enabled);
+            showAirPlayOptions(enabled);
+            if (enabled) refreshAirPlayPermissions.run();
+        });
         displayModeChoice = findViewById(R.id.displayModeChoice);
         displayModeChoice.setOnClickListener(v -> showDisplayModePicker());
         Switch displayModeShortcut = findViewById(R.id.displayModeShortcut);
@@ -234,10 +240,26 @@ public final class LauncherSettingsActivity extends Activity {
         refresh();
     }
 
+    private void showAirPlayOptions(boolean enabled) {
+        LinearLayout options = findViewById(R.id.settingsAirPlayOptions);
+        if (enabled && options.getChildCount() == 0
+                && getApplication() instanceof AirPlaySettingsPanel.Host) {
+            AirPlaySettingsPanel panel = new AirPlaySettingsPanel(this, options);
+            refreshAirPlayPermissions = ((AirPlaySettingsPanel.Host) getApplication()).bindAirPlaySettings(panel);
+        }
+        options.setVisibility(enabled ? View.VISIBLE : View.GONE);
+    }
+
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        refreshAirPlayPermissions.run();
         updateMotion();
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] permissions, int[] results) {
+        super.onRequestPermissionsResult(code, permissions, results);
+        refreshAirPlayPermissions.run();
     }
 
     @Override protected void onPause() {

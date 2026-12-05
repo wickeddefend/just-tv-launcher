@@ -295,13 +295,21 @@
                     android:orientation="vertical"
                     android:visibility="gone">
 
-                    <LinearLayout style="@style/SettingsSectionCard">
+                    <LinearLayout
+                        style="@style/SettingsSectionCard"
+                        android:background="@drawable/settings_airplay_card">
                         <Switch
                             android:id="@+id/airplayFeatureChoice"
                             style="@style/SettingsToggle"
                             android:text="@string/airplay_feature_label"
                             android:layout_marginTop="0dp" />
                     </LinearLayout>
+                    <LinearLayout
+                        android:id="@+id/settingsAirPlayOptions"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:visibility="gone" />
                 </LinearLayout>
                 <LinearLayout
                     android:id="@+id/settingsSystemPage"

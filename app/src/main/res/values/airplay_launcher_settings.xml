@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="airplay_section_receiver">Receiver</string>
+    <string name="airplay_section_playback">Playback</string>
+    <string name="airplay_show_advanced">Advanced AirPlay settings</string>
+    <string name="airplay_section_diagnostics">Diagnostics</string>
+    <string name="airplay_delay_hint">-1 for automatic, or 0–1000 ms</string>
+    <string name="airplay_audio_adaptive_label">Adaptive audio buffer profile</string>
+    <string name="airplay_row_value">%1$s · %2$s</string>
+    <string name="airplay_system_settings_unavailable">This TV does not expose the Android permission settings.</string>
+</resources>

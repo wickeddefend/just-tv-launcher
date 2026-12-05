@@ -1,9 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
-import android.content.Intent;
 import android.view.Gravity;
-import android.view.View;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -11,7 +9,7 @@ import android.widget.Toast;
 final class AirPlayToolbar {
     private AirPlayToolbar() {}
 
-    static void bind(TextView button, View.OnLongClickListener onMenu) {
+    static void bind(TextView button) {
         if (button == null) return;
         Context context = button.getContext();
         float density = button.getResources().getDisplayMetrics().density;
@@ -23,10 +21,18 @@ final class AirPlayToolbar {
         button.setFocusable(true);
         button.setOnClickListener(v -> {
             if (!AirPlayStatus.openCast(context)) {
-                Toast.makeText(context, R.string.airplay_no_active_cast, Toast.LENGTH_SHORT).show();
+                int hint = AirPlayStatus.isReceiverEnabled(context)
+                        ? R.string.airplay_no_active_cast : R.string.airplay_receiver_off_hint;
+                Toast.makeText(context, hint, Toast.LENGTH_SHORT).show();
             }
         });
-        button.setOnLongClickListener(onMenu);
+        button.setOnLongClickListener(v -> {
+            boolean enabled = !AirPlayStatus.isReceiverEnabled(context);
+            AirPlayStatus.setReceiverEnabled(context, enabled);
+            Toast.makeText(context, enabled ? R.string.airplay_receiver_on : R.string.airplay_status_off,
+                    Toast.LENGTH_SHORT).show();
+            return true;
+        });
         AirPlayStatus.bindIcon(button);
     }
 
@@ -34,7 +40,4 @@ final class AirPlayToolbar {
         AirPlayStatus.unbind(button);
     }
 
-    static void openSettings(Context context) {
-        context.startActivity(new Intent().setClassName(context, "io.github.jqssun.airplay.AirPlaySettingsActivity"));
-    }
 }

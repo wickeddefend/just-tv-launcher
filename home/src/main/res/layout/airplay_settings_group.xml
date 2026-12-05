@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    style="@style/SettingsSectionCard"
+    android:layout_marginTop="10dp">
+    <TextView
+        android:id="@+id/airplayGroupTitle"
+        style="@style/SettingsFieldLabel"
+        android:accessibilityHeading="true"
+        android:layout_marginBottom="10dp"
+        android:letterSpacing="0.08"
+        android:textColor="#FFD5B8FF" />
+</LinearLayout>
