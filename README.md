@@ -36,6 +36,8 @@ The current debug build targets 32-bit ARM (`armeabi-v7a`), requires Android 8 (
 
 Not affiliated with Apple or the upstream projects. AirPlay and the other marks visible in screenshots belong to their respective owners.
 
-## Debug downloads
+## Downloads and releases
 
-[GitHub Releases](https://github.com/wickeddefend/just-tv-launcher/releases) provides ARMv7 debug APKs as prereleases. GitHub Actions runs tests and builds an APK on pull requests and pushes to `main`; a `v*` tag also publishes the APK, checksums and corresponding source. A CI runner can generate a different debug signing key for each build. Android will not install one over an existing app signed with a different key, so back up your launcher settings before reinstalling. Use the same local build environment to keep your local signing key between updates.
+[GitHub Releases](https://github.com/wickeddefend/just-tv-launcher/releases) publishes signed prerelease APKs for ARMv7, ARM64 and x86_64 with checksums and corresponding source. Older downloads marked debug were signed with a different key. Back up your settings and reinstall once when switching from a debug build; subsequent signed builds can be installed as updates.
+
+PRs and pushes to `main` run tests and produce a debug artifact without using the release key. To publish, push a `v*` tag pointing to a commit on `main` after CI is green. The tagged build produces an unsigned release APK; a separate job signs it and verifies its certificate before publication. Repository Actions secrets `ANDROID_KEYSTORE_BASE64` and `ANDROID_KEYSTORE_PASSWORD` hold the Base64 PKCS#12 keystore and its password (alias `just-tv-launcher`). Keep a secure backup and restrict who can push release tags.
