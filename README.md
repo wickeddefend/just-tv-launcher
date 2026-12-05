@@ -8,12 +8,12 @@ An Android TV home screen with an AirPlay receiver in the same APK. It combines 
 
 Screenshots from a Xiaomi MiTV-MSSP1. Home wallpaper: [Neal Herbert / U.S. National Park Service](https://npgallery.nps.gov/AssetDetail/2ef91b9f-ad6d-4c60-9a57-d2386724aeb7).
 
-## What this fork adds
+## Launcher features
 
-- The receiver starts with the launcher and advertises the TV's Android device name. Connect from the same local network.
-- AirPlay status and a matching Now Playing card are part of the launcher. Incoming video uses fullscreen playback instead of replacing Home.
-- The system screensaver uses Android's native DreamService. It keeps a clock, AirPlay status and active music metadata on black, and moves the group periodically. Choose **CleanYourTV · AirPlay Clock** in Android TV's screensaver settings. Press a remote key to exit.
-- The **Cinema** and **Night** modes are in the gear menu. Night rotates four offline photographs. Direct physical backlight control is specific to the tested Xiaomi MiTV-MSSP1. Other devices, and installations without the optional developer permission, can use the themes without changing the backlight.
+- **AirPlay:** Connect from the same local network. Music stays on Home with Now Playing; video and mirroring open fullscreen. Press the toolbar icon to open a live cast, or hold it for receiver controls and settings (name and automatic fullscreen). Turn AirPlay off in Launcher Settings to stop the receiver and hide its controls.
+- **Clock screensaver:** Select **CleanYourTV · AirPlay Clock** in Android TV's screensaver settings. It shows the clock and AirPlay status; Now Playing can be hidden without changing Home.
+- **Display and toolbar:** Cinema is the default. Night rotates four offline wallpapers; the display-mode shortcut is optional. Physical backlight control is available on the supported Xiaomi model with the optional permission. Wi-Fi and Inputs labels can be shown, hidden, or inherited from the theme.
+- **Themes:** Browse and preview the [repository catalog](themes/) on demand. Installed themes work offline; each catalog entry shows its config, wallpapers and screenshot.
 
 ## Build and try
 
