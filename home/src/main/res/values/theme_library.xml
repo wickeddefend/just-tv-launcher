@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_library">Themes</string>
+    <string name="theme_library_default">Default theme (also used for themes installed via ADB)</string>
+    <string name="theme_library_remove">Remove</string>
+    <string name="theme_library_remove_select_other">Choose a different theme before removing this one.</string>
+    <string name="theme_library_remove_confirm">Remove “%1$s” from this TV?</string>
+    <string name="theme_library_remove_failed">Could not remove the theme.</string>
+    <string name="theme_catalog_browse">Browse catalog</string>
+    <string name="theme_catalog_loading">Loading theme catalog…</string>
+    <string name="theme_catalog_empty">No themes in the catalog yet.</string>
+    <string name="theme_catalog_unavailable">Could not load the catalog. Installed themes are still available.</string>
+    <string name="theme_catalog_downloading">Installing theme…</string>
+    <string name="theme_catalog_download_failed">Could not install the theme. Check your connection or remove an unused theme.</string>
+    <string name="theme_catalog_preview_loading">Loading preview…</string>
+    <string name="theme_catalog_preview_unavailable">No preview available.</string>
+    <string name="theme_catalog_preview_description">%1$s theme screenshot</string>
+    <string name="theme_catalog_install">Install</string>
+</resources>

@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="theme_library">Темы</string>
+    <string name="theme_library_default">Тема по умолчанию (в том числе установленная через ADB)</string>
+    <string name="theme_library_remove">Удалить</string>
+    <string name="theme_library_remove_select_other">Выберите другую тему перед удалением этой.</string>
+    <string name="theme_library_remove_confirm">Удалить «%1$s» с этого телевизора?</string>
+    <string name="theme_library_remove_failed">Не удалось удалить тему.</string>
+    <string name="theme_catalog_browse">Каталог тем</string>
+    <string name="theme_catalog_loading">Загрузка каталога тем…</string>
+    <string name="theme_catalog_empty">В каталоге пока нет тем.</string>
+    <string name="theme_catalog_unavailable">Не удалось загрузить каталог. Установленные темы по-прежнему доступны.</string>
+    <string name="theme_catalog_downloading">Установка темы…</string>
+    <string name="theme_catalog_download_failed">Не удалось установить тему. Проверьте соединение или удалите неиспользуемую тему.</string>
+    <string name="theme_catalog_preview_loading">Загружаем превью…</string>
+    <string name="theme_catalog_preview_unavailable">Превью недоступно.</string>
+    <string name="theme_catalog_preview_description">Скриншот темы «%1$s»</string>
+    <string name="theme_catalog_install">Установить</string>
+</resources>
