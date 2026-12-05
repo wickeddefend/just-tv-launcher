@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clock_saver_system_settings">Настройки заставки телевизора</string>
+    <string name="clock_saver_now_playing_on">Музыка на заставке с часами: вкл.</string>
+    <string name="clock_saver_now_playing_off">Музыка на заставке с часами: выкл.</string>
+    <string name="clock_saver_find_in_tv_settings">Найдите раздел «Заставка» в настройках телевизора.</string>
+</resources>

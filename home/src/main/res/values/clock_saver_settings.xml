@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="clock_saver_system_settings">TV screensaver settings</string>
+    <string name="clock_saver_now_playing_on">Now Playing on clock screensaver: On</string>
+    <string name="clock_saver_now_playing_off">Now Playing on clock screensaver: Off</string>
+    <string name="clock_saver_find_in_tv_settings">Look for Screensaver in the TV settings.</string>
+</resources>

@@ -124,6 +124,8 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
+        ClockScreensaverSettings.bind(this, findViewById(R.id.screensaverSystemChoice),
+                findViewById(R.id.screensaverNowPlayingChoice));
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
         toolbarButtonsChoice.setOnClickListener(v -> showToolbarButtonsPicker());
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
