@@ -4,7 +4,9 @@
 | :---: | :---: |
 | [![Ambient Glass home screen](ambient-glass/screenshot.png)](ambient-glass/screenshot.png) | [![Japanese Forest home screen at morning, evening and night](japanese-forest/screenshot.png)](japanese-forest/screenshot.png) |
 
-In Launcher Settings → Themes → Browse catalog, select a theme to preview it. **Install** downloads its configuration and wallpapers. Installed themes work offline, and the built-in theme and existing ADB theme directory stay available.
+In **Launcher Settings → Appearance → Themes**, installed and downloadable themes share one list. Downloading a theme does not apply it; confirm separately to switch. Installed themes work offline. The built-in theme and existing ADB theme directory stay available.
+
+[Starlight Dock](starlight-dock/README.md) is a local example and is not listed in the download catalog.
 
 The catalog is fetched only when opened. It reads `themes/index.json` from the upstream `wickeddefend/just-tv-launcher` **main** branch.
 

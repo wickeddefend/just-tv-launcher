@@ -13,7 +13,9 @@ Screenshots from a Xiaomi MiTV-MSSP1. Home wallpaper: [Neal Herbert / U.S. Natio
 - **AirPlay:** Connect from the same local network. Music stays on Home with Now Playing; video and mirroring open fullscreen. Press the toolbar icon to open a live cast, or hold OK to toggle the receiver. The AirPlay tab in Launcher Settings has the receiver name, playback behavior and advanced options. Disabling AirPlay there hides the Home button and the other AirPlay settings.
 - **Clock screensaver:** Select **CleanYourTV · AirPlay Clock** in Android TV's screensaver settings. It shows the clock and AirPlay status; Now Playing can be hidden without changing Home.
 - **Display and toolbar:** Cinema is the default. Night rotates four offline wallpapers; the display-mode shortcut is optional. Physical backlight control is available on the supported Xiaomi model with the optional permission. Wi-Fi and Inputs labels can be shown, hidden, or inherited from the theme.
-- **Themes:** Browse and preview the [repository catalog](themes/) on demand. Installed themes work offline; each catalog entry shows its config, wallpapers and screenshot.
+## Themes
+
+Open **Launcher Settings → Appearance → Themes** to preview and download themes. Applying a theme requires confirmation. Installed themes work offline. See the [theme catalog and contribution guide](themes/README.md).
 
 ## Build and try
 
