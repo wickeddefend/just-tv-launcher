@@ -1,148 +1,37 @@
-# AirPlay Receiver for Android TV sticks
+# Just TV Launcher
 
-Turn a cheap Android TV stick into an **AirPlay screen-mirroring target** for iPhone, iPad and Mac -
-no Play Store, no ads, no tracking. You build the APK yourself from source and install it over ADB.
+An Android TV home screen with an AirPlay receiver in the same APK. It combines CleanYourTV's remote-friendly launcher with an Android AirPlay receiver: music stays on Home with a Now Playing card, while video and mirroring open in a separate fullscreen player.
 
-This is a build of [jqssun/android-airplay-server](https://github.com/jqssun/android-airplay-server)
-(GPL-3.0), which uses [UxPlay](https://github.com/FDH2/UxPlay) for the AirPlay protocol. All credit for
-the receiver goes to those projects. The only change here: the debug build targets **armeabi-v7a**
-(32-bit ARM), which is what most Android TV sticks run, so the APK is smaller and builds faster.
+| Home in Night mode | AirPlay clock screensaver |
+| :---: | :---: |
+| ![Android TV Home with a dark night-sky wallpaper and app tiles](docs/screenshots/home.jpg) | ![Black screensaver with a large clock, AirPlay status and a centred Now Playing card](docs/screenshots/screensaver.jpg) |
 
-Tested on a Xiaomi Mi TV Stick 4K (MiTV-AYFR0, Android 11): mirroring from iPhone works out of the box.
+Screenshots from a Xiaomi MiTV-MSSP1. Home wallpaper: [Neal Herbert / U.S. National Park Service](https://npgallery.nps.gov/AssetDetail/2ef91b9f-ad6d-4c60-9a57-d2386724aeb7).
 
-## Download
-Ready-built APK for 32-bit ARM Android TV sticks (armeabi-v7a, Android 6+):
-[Releases](https://github.com/billsweg/android-tv-airplay-receiver/releases/latest) > `airplay-receiver-androidtv-armv7-0.0.36.apk`.
-SHA-256: `0dff8607bd01617c67ae9fc8f488b41040bcc72fe551b6cdd308f6c4b5b2310c`. Debug-signed build of this source; install it with `adb install -r airplay-receiver-androidtv-armv7-0.0.36.apk`
-(steps below), or build it yourself.
+## What this fork adds
 
-## What works
-- Screen mirroring from iOS / iPadOS / macOS (Control Center > Screen Mirroring)
-- Audio streaming, video casting (YouTube, Photos), optional PIN
-- **Not supported:** DRM content, e.g. films from Apple's TV app
+- The receiver starts with the launcher and advertises the TV's Android device name. Connect from the same local network.
+- AirPlay status and a matching Now Playing card are part of the launcher. Incoming video uses fullscreen playback instead of replacing Home.
+- The system screensaver uses Android's native DreamService. It keeps a clock, AirPlay status and active music metadata on black, and moves the group periodically. Choose **CleanYourTV · AirPlay Clock** in Android TV's screensaver settings. Press a remote key to exit.
+- The **Cinema** and **Night** modes are in the gear menu. Night rotates four offline photographs. Direct physical backlight control is specific to the tested Xiaomi MiTV-MSSP1. Other devices, and installations without the optional developer permission, can use the themes without changing the backlight.
 
-## Build (macOS or Linux)
-Needs JDK 17+ (Android Studio's bundled JBR is fine) and the Android SDK; Gradle downloads the NDK and CMake.
+## Build and try
 
-```bash
-git clone https://github.com/billsweg/android-tv-airplay-receiver.git && cd android-tv-airplay-receiver
-git submodule update --init --recursive
-echo "sdk.dir=$HOME/Library/Android/sdk" > local.properties   # Linux: $HOME/Android/Sdk
-./gradlew assembleDebug
-# APK: app/build/outputs/apk/debug/app-debug.apk
-```
-For a 64-bit device (arm64-v8a) set `abiFilters += allAbis` in the debug block of `app/build.gradle.kts`.
-Check your device with `adb shell getprop ro.product.cpu.abi`.
+Use JDK 17 or newer, Git, an Android SDK with platform 37, NDK `27.0.12077973` and CMake (verified with `3.22.1`). The native build also needs `make`, `patch` and Perl. Set `ANDROID_HOME` to your SDK location.
 
-## Install on the TV
-1. On the TV: Settings > Device Preferences > About > press **Build** 7 times, then turn on **USB debugging**
-   (and Network debugging if listed) in Developer options.
-2. ```bash
-   adb connect <tv-ip>:5555        # accept the "Allow USB debugging?" prompt on the TV
-   adb install -r app/build/outputs/apk/debug/app-debug.apk
-   ```
-   If `adb install` hangs on Android 14, push the APK and run `pm install -r` from `adb shell` instead.
-3. Open **AirPlay Receiver** on the TV once. It shows "Waiting for connection".
-4. On the iPhone (same Wi-Fi): Control Center > **Screen Mirroring** > pick the receiver.
-5. Switch USB/Network debugging off again when you're done - ADB over the network is unencrypted.
-
-## Licence
-GPL-3.0, same as the upstream project. See [LICENSE](LICENSE). Not affiliated with Apple Inc.
-
----
-
-## Upstream README
-
-### AirPlay Receiver for Android
-
-[![Stars](https://img.shields.io/github/stars/jqssun/android-airplay-server)](https://github.com/jqssun/android-airplay-server)
-[![GitHub](https://img.shields.io/github/downloads/jqssun/android-airplay-server/total?label=GitHub&logo=GitHub)](https://github.com/jqssun/android-airplay-server/releases)
-[![license](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://github.com/jqssun/android-airplay-server/blob/main/LICENSE)
-[![build](https://img.shields.io/github/actions/workflow/status/jqssun/android-airplay-server/apk.yml?label=build)](https://github.com/jqssun/android-airplay-server/actions/workflows/apk.yml)
-[![release](https://img.shields.io/github/v/release/jqssun/android-airplay-server)](https://github.com/jqssun/android-airplay-server/releases)
-
-A fully featured free and open-source implementation of AirPlay for Android that turns your device into an AirPlay-compatible display and speaker, based on [UxPlay](https://github.com/FDH2/UxPlay). It is the first open-source AirPlay 2 receiver for Android and Android TV, and works with iOS/iPadOS, macOS devices as well as other sender implementations.
-
-[<img height="48" alt="Get it on Google Play" src="https://jqssun.github.io/images/badges/google-play-store.svg">](https://play.google.com/store/apps/details?id=io.github.jqssun.airplay)
-[<img height="48" alt="Get it on F-Droid" src="https://jqssun.github.io/images/badges/fdroid.svg">](https://f-droid.org/packages/io.github.jqssun.airplay)
-[<img height="48" alt="Get it on GitHub" src="https://jqssun.github.io/images/badges/github.svg">](https://github.com/jqssun/android-airplay-server/releases/latest)
-
-<video loop src='https://github.com/user-attachments/assets/79ed7c0c-0102-43cc-8816-4f00ce6a4199' alt="demo" width="200" style="display: block; margin: auto;"></video>
-
-## Compatibility
-
-- Android 7.0+, including Android TV
-- AirPlay devices on the same subnet, including iOS/iPadOS, macOS devices, or other sender implementations
-
-## Features
-
-- Screen mirroring with H.264 and H.265 (HEVC) video decoding
-- Audio streaming with AAC-ELD, AAC-LC and ALAC audio decoding
-- Video playback with support for HLS, downloads, and remote controls
-- Music playback with track information, cover art, and remote controls
-- Support for Android TV with directional pad navigation and seeking controls
-- Support for Picture-in-Picture, automatic resolution and mode switching
-- Optional PIN authentication
-- Video resolution, overscan, and frame rate control
-- Audio latency control and support for software decoder fallback
-- Debug overlay with real-time statistics (FPS, bitrate, codec, resolution, frame count, audio volume, etc.)
-- Android native media session integration with notification controls
-- Wired secondary display for macOS/iPadOS devices over USB tethering
-
-> [!WARNING]
-> DRM content (e.g. from the Apple TV application) is not supported.
-
-## Configure from ADB
-
-On devices without a display, settings can also be changed over ADB. The receiver is protected by `android.permission.DUMP` so regular installed apps cannot change them. Values are passed as text using `--es`. Using `adb shell`:
-
-```bash
-export KEY="server_name" VALUE="Speaker"
-am broadcast -n io.github.jqssun.airplay/.SettingsReceiver -a io.github.jqssun.airplay.SET_SETTING --es key "$KEY" --es value "$VALUE"
+```sh
+git clone --recurse-submodules https://github.com/wickeddefend/just-tv-launcher.git
+cd just-tv-launcher
+./gradlew :home:testDebugUnitTest :app:assembleDebug
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-To list all settings with their current values as JSON:
+The current debug build targets 32-bit ARM (`armeabi-v7a`), requires Android 8 (API 26) or newer, and was tested on a Xiaomi MiTV-MSSP1 running Android TV 9. On other CPU architectures, choose the applicable ABI in `app/build.gradle.kts` before building. To try the launcher without replacing your existing Home, open it first, then choose it as the default Home from your TV's settings if desired. Neither a release keystore nor the optional brightness permission is required for a debug build.
 
-```bash
-am start -n io.github.jqssun.airplay/.MainActivity
-am broadcast -n io.github.jqssun.airplay/.SettingsReceiver -a io.github.jqssun.airplay.LIST_SETTINGS
-```
+## Credits and licensing
 
-## Implementation
+- [Gathin and CleanYourTV contributors](https://github.com/Gathin23/cleanyourtv) built the original launcher and Ambient Glass theme. The launcher source was imported at [`f63a1eb`](https://github.com/Gathin23/cleanyourtv/commit/f63a1ebcdcd63aae1ec1b6f62aa4d2a6858c116b). Its original [MIT notice](home/LICENSE) is retained.
+- [billsweg's Android TV AirPlay Receiver](https://github.com/billsweg/android-tv-airplay-receiver/tree/v0.0.36-tv) provides the TV receiver, based on [jqssun's Android AirPlay Server](https://github.com/jqssun/android-airplay-server) and [UxPlay](https://github.com/FDH2/UxPlay). The receiver was imported at [`2ee311d`](https://github.com/billsweg/android-tv-airplay-receiver/commit/2ee311d1a343e62153ca4c603dcc37207753a8eb).
+- The combined app and this fork's integration changes are distributed under **GPL-3.0-only**, retaining the receiver's GPL v3 licensing. See [LICENSE](LICENSE) and [third-party notices](THIRD_PARTY_NOTICES.md) for the separately licensed code, fonts, icons and photos.
 
-This application uses the C-based [UxPlay](https://github.com/FDH2/UxPlay) library to implement the AirPlay/RAOP protocol, with a JNI bridge to the Android application layer. Audio can be decoded via MediaCodec or a software ALAC decoder, while mirroring video is decoded via MediaCodec and rendered to a SurfaceView. HLS sessions are served through a local playlist proxy.
-
-When using USB tethering, the Android device can act as a reliable secondary display over a wired connection. Apple devices natively support USB tethering over CDC-NCM, so on Android devices that default to RNDIS, you may need to switch to CDC-NCM over ADB:
-
-```bash
-adb shell settings put global tether_force_usb_functions 1
-```
-
-```mermaid
-flowchart LR
-    AppleDevice["Apple Device (Sender)"]
-    UxPlay["UxPlay (C/JNI)<br/>RAOP + mDNS<br/>FairPlay + HLS"]
-    AndroidApp["Android (Receiver)<br/>MediaCodec + AudioTrack<br/>ExoPlayer (HLS)"]
-
-    AppleDevice -- "RAOP / HLS" --> UxPlay
-    UxPlay --> AndroidApp
-```
-
-CMake is used for native C/C++ components under [`app/src/main/cpp`](app/src/main/cpp). Submodules must be initialized before building. 
-
-```bash
-git submodule update --init --recursive
-./gradlew assembleDebug
-```
-
-Check out the [CI](https://github.com/jqssun/android-airplay-server/blob/main/.github/workflows/apk.yml) for more details on reproducible builds.
-
-## Credits
-
-- [UxPlay](https://github.com/FDH2/UxPlay) for the AirPlay/RAOP server implementation
-- [FFmpeg](https://ffmpeg.org) for the lossless audio decoder
-- [Next Player](https://github.com/anilbeesetti/nextplayer) for the video player
-
----
-
-Disclaimer: This project is not affiliated with Apple Inc.
+Not affiliated with Apple or the upstream projects. AirPlay and the other marks visible in screenshots belong to their respective owners.

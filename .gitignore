@@ -10,3 +10,12 @@
 .cxx/
 
 *.jks
+# Local build products and signing material
+/home/build/
+/.work/
+/.kotlin/
+*.apk
+*.aab
+*.keystore
+.env
+.env.*
