@@ -108,6 +108,11 @@ struct AudioEngine {
         mQueued[i].store(CodecFormat{spf}, std::memory_order_release);
     }
 
+    int64_t signalFrames() {
+        std::unique_lock<std::mutex> lk(mRebuildLock, std::try_to_lock);
+        return lk.owns_lock() && mOutputActive && mTimeline ? (int64_t)mTimeline->signalFrames() : -1;
+    }
+
     bool copyDebug(void *dst, size_t dstLen) {
         if (dstLen < sizeof(AudioDebugData)) return false;
         {
@@ -254,6 +259,10 @@ bool audio_engine_start(AudioEngine *engine) {
 
 void audio_engine_pause(AudioEngine *engine) {
     if (engine) engine->pause();
+}
+
+int64_t audio_engine_signal_frames(AudioEngine *engine) {
+    return engine ? engine->signalFrames() : -1;
 }
 
 bool audio_engine_get_debug(AudioEngine *engine, void *dst, size_t dstLen) {

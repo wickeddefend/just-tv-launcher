@@ -51,4 +51,36 @@ class PausedAirPlayProgressTest {
         progress.paused(3_100)
         assertFalse(progress.indicatesResume(7, 5_700, 4_500))
     }
+
+    @Test fun audibleOutputCanResumeWithoutAnyProgressReports() {
+        val progress = PausedAirPlayProgress()
+        progress.paused(1_000)
+
+        assertFalse(progress.audioIndicatesResume(10_000, 1_500))
+        assertFalse(progress.audioIndicatesResume(20_000, 2_000))
+        assertFalse(progress.audioIndicatesResume(31_000, 2_250))
+        assertTrue(progress.audioIndicatesResume(42_000, 2_500))
+    }
+
+    @Test fun bufferedTailOrSilentOutputDoesNotResumePlayback() {
+        val progress = PausedAirPlayProgress()
+        progress.paused(1_000)
+
+        assertFalse(progress.audioIndicatesResume(10_000, 1_250))
+        assertFalse(progress.audioIndicatesResume(20_000, 2_000))
+        assertFalse(progress.audioIndicatesResume(22_000, 2_250))
+        assertFalse(progress.audioIndicatesResume(22_000, 2_500))
+        assertFalse(progress.audioIndicatesResume(22_000, 2_750))
+    }
+
+    @Test fun outputRebuildResetsTheSignalBaseline() {
+        val progress = PausedAirPlayProgress()
+        progress.paused(0)
+
+        assertFalse(progress.audioIndicatesResume(18_000, 1_000))
+        assertFalse(progress.audioIndicatesResume(29_000, 1_250))
+        assertFalse(progress.audioIndicatesResume(100, 1_500))
+        assertFalse(progress.audioIndicatesResume(11_100, 1_750))
+        assertTrue(progress.audioIndicatesResume(22_100, 2_000))
+    }
 }

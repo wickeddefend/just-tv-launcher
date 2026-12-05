@@ -61,6 +61,10 @@ class AudioRenderer {
             config.benchmarkLog)
     }
 
+    @Synchronized
+    fun signalFrames(): Long =
+        if (serverHandle == 0L) -1 else NativeBridge.nativeServerAudioSignalFrames(serverHandle)
+
     private val debugBuf = java.nio.ByteBuffer.allocateDirect(DEBUG_BUF_BYTES)
         .order(java.nio.ByteOrder.LITTLE_ENDIAN)
 
