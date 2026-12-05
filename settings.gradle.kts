@@ -17,3 +17,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "AirPlayServer"
 include(":app")
+
+include(":home")

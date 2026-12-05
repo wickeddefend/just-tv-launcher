@@ -37,6 +37,8 @@ import android.net.Network;
 import android.net.NetworkCapabilities;
 import android.net.NetworkRequest;
 import android.net.Uri;
+import android.app.AlertDialog;
+import android.content.ActivityNotFoundException;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -145,6 +147,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private RecyclerView grid;
     private FrameLayout root;
     private WallpaperPlayer wallpaperPlayer;
+    private boolean musicCardVisible;
     private GlassView glass;
     private View ambient;
     private TextView heroName;
@@ -458,6 +461,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        BuiltInTheme.installIfMissing(this);
         setContentView(R.layout.activity_main);
         density = getResources().getDisplayMetrics().density;
         // config.xml, overlaid by config.json from a pushed theme (see Config and tools/theme.sh).
@@ -1075,6 +1079,13 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onStart() {
         super.onStart();
+        final View musicCard = findViewById(R.id.airplayMusic);
+        AirPlayMusic.bind(musicCard, visible -> {
+            musicCardVisible = visible;
+            updateWallpaperCaption();
+        });
+        AirPlayStatus.bind(findViewById(R.id.airplayStatus));
+        AirPlayStatus.ensureReceiver(this);
         stopped = false;
         started = true;
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
@@ -1334,6 +1345,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
 
     @Override
     protected void onStop() {
+        AirPlayMusic.unbind(findViewById(R.id.airplayMusic));
+        AirPlayStatus.unbind(findViewById(R.id.airplayStatus));
         super.onStop();
         started = false;
         unregisterReceiver(timeReceiver);
@@ -3718,6 +3731,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         rows.getChildAt(0).requestFocus();
     }
 
+    private void updateWallpaperCaption() {
+        wallpaperPlayer.setCaptionSuppressed(musicCardVisible);
+    }
+
     /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
     private void showSettingsMenu() {
         View anchor = findViewById(R.id.btnSettings);
@@ -3893,8 +3910,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int title, Runnable action) {
+        addSettingsMenuRow(rows, popup, 0, title, action);
+    }
+
+    private void addSettingsMenuRow(LinearLayout rows, PopupWindow popup, int icon, int title, Runnable action) {
         View row = getLayoutInflater().inflate(R.layout.item_input, rows, false);
-        row.findViewById(R.id.icon).setVisibility(View.GONE);
+        ImageView glyph = row.findViewById(R.id.icon);
+        if (icon == 0) glyph.setVisibility(View.GONE);
+        else glyph.setImageResource(icon);
         row.findViewById(R.id.dot).setVisibility(View.GONE);
         row.findViewById(R.id.status).setVisibility(View.GONE);
         ((TextView) row.findViewById(R.id.title)).setText(title);

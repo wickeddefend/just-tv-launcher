@@ -30,8 +30,8 @@ android {
     }
 
     defaultConfig {
-        applicationId = "io.github.jqssun.airplay"
-        minSdk = 23
+        applicationId = "com.gathin.tvhome.airplay"
+        minSdk = 26
         targetSdk = 37
         versionCode = 36
         versionName = "0.0.36"
@@ -112,6 +112,7 @@ tasks.configureEach {
 }
 
 dependencies {
+    implementation(project(":home"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
     implementation(libs.androidx.lifecycle.runtime)

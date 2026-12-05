@@ -1,0 +1,7 @@
+<resources>
+    <string name="airplay_status_starting">AirPlay · Запуск</string>
+    <string name="airplay_status_ready">AirPlay · Готов</string>
+    <string name="airplay_status_connected">AirPlay · Подключён</string>
+    <string name="airplay_status_unavailable">AirPlay · Недоступен</string>
+    <string name="airplay_clock_saver">CleanYourTV · Часы и AirPlay</string>
+</resources>

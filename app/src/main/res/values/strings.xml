@@ -201,4 +201,6 @@
     <string name="debug_audio_glitch">Glitch: trim=%1$d drop=%2$d sil=%3$d ur=%4$d xrun=%5$d</string>
     <string name="debug_audio_decode">Decode: %1$s</string>
     <string name="debug_clients">Senders: %1$d</string>
+    <string name="setting_close_cast_window">Close after casting</string>
+    <string name="setting_close_cast_window_desc">Return to the previous screen when playback ends. The receiver can stay in the background.</string>
 </resources>

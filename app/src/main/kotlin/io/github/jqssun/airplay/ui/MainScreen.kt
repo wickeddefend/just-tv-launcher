@@ -91,6 +91,8 @@ private enum class Tab(val labelRes: Int, val icon: ImageVector) {
 fun MainScreen(
     viewModel: MainViewModel,
     isInPip: Boolean = false,
+    playbackOnly: Boolean = false,
+    onCloseWindow: () -> Unit = {},
     onSurfaceAvailable: (android.view.Surface) -> Unit,
     onSurfaceDestroyed: (android.view.Surface) -> Unit,
     onPip: () -> Unit = {},
@@ -121,7 +123,7 @@ fun MainScreen(
     LaunchedEffect(mirroringActive, audioOnly, videoPlaybackActive, pin) {
         val justStarted = !prevMirroringActive && mirroringActive
         prevMirroringActive = mirroringActive
-        if (justStarted && !audioOnly && !videoPlaybackActive && autoFullscreen && pin == null) {
+        if (justStarted && (playbackOnly || !audioOnly) && !videoPlaybackActive && autoFullscreen && pin == null) {
             fullscreen = true
         }
     }
@@ -508,13 +510,16 @@ fun MainScreen(
     }
 
     if (fullscreen) {
-        BackHandler { fullscreen = false }
+        BackHandler { if (playbackOnly) onCloseWindow() else fullscreen = false }
         FullscreenVideo(
             viewModel = viewModel,
             video = video,
-            onExitFullscreen = { fullscreen = false },
+            onExitFullscreen = { if (playbackOnly) onCloseWindow() else fullscreen = false },
             onPip = onPip
         )
+    } else if (playbackOnly) {
+        BackHandler(onBack = onCloseWindow)
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
     } else {
         Scaffold(
             bottomBar = {

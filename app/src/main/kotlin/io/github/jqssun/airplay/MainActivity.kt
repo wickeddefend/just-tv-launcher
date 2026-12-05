@@ -31,9 +31,19 @@ import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.MutableStateFlow
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
+
+    companion object {
+        const val EXTRA_OPENED_BY_CAST = "com.gathin.tvhome.airplay.OPENED_BY_CAST"
+        private const val KEY_CAST_WINDOW = "cast_window"
+    }
+
+    private val castWindow = MutableStateFlow(false)
+    private var castVideoSeen = false
 
     private val viewModel: MainViewModel by viewModels()
     private var service: AirPlayService? = null
@@ -63,7 +73,38 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        castWindow.value = savedInstanceState?.getBoolean(KEY_CAST_WINDOW)
+            ?: intent.getBooleanExtra(EXTRA_OPENED_BY_CAST, false)
         enableEdgeToEdge()
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                val playback = combine(
+                    viewModel.videoPlaybackActive, viewModel.mirroringActive, viewModel.audioOnly
+                ) { video, mirror, audio -> Triple(video, mirror, audio) }
+                combine(
+                    castWindow, viewModel.pref(Prefs.CLOSE_CAST_WINDOW),
+                    viewModel.connectionCount, playback
+                ) { fromCast, enabled, senders, media ->
+                    val (video, mirror, audio) = media
+                    if (!fromCast) castVideoSeen = false
+                    if (fromCast && (video || mirror)) castVideoSeen = true
+                    fromCast && enabled && !video && !mirror &&
+                        (senders == 0 || castVideoSeen)
+                }.collectLatest { shouldClose ->
+                    if (shouldClose) {
+                        delay(1800)
+                        val currentService = service
+                        if (currentService != null && !currentService.videoPlaybackActive.value &&
+                            !currentService.mirroringActive.value &&
+                            (currentService.connectionCount.value == 0 || castVideoSeen) &&
+                            castWindow.value && viewModel.pref(Prefs.CLOSE_CAST_WINDOW).value) {
+                            castWindow.value = false
+                            finish()
+                        }
+                    }
+                }
+            }
+        }
 
         val missing = buildList {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !_granted(Manifest.permission.POST_NOTIFICATIONS)) {
@@ -113,6 +154,8 @@ class MainActivity : ComponentActivity() {
                 MainScreen(
                     viewModel = viewModel,
                     isInPip = isInPip.value,
+                    playbackOnly = true,
+                    onCloseWindow = { finish() },
                     onSurfaceAvailable = { viewModel.onSurfaceAvailable(it) },
                     onSurfaceDestroyed = { viewModel.onSurfaceDestroyed(it) },
                     onPip = { enterPip() },
@@ -120,6 +163,17 @@ class MainActivity : ComponentActivity() {
                 )
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        castWindow.value = intent.getBooleanExtra(EXTRA_OPENED_BY_CAST, false)
+    }
+
+    override fun onSaveInstanceState(outState: Bundle) {
+        outState.putBoolean(KEY_CAST_WINDOW, castWindow.value)
+        super.onSaveInstanceState(outState)
     }
 
     private fun _granted(permission: String) =

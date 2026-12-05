@@ -359,6 +359,15 @@
                     android:nextFocusDown="@+id/grid" />
 
                 <TextView
+                    android:id="@+id/airplayStatus"
+                    style="@style/AirPlayPill"
+                    android:text="@string/airplay_status_unavailable"
+                    android:singleLine="true"
+                    android:focusable="false"
+                    android:clickable="false"
+                    android:importantForAccessibility="yes" />
+
+                <TextView
                     android:id="@+id/btnReorder"
                     style="@style/TopButtonIcon"
                     android:contentDescription="@string/reorder"
@@ -412,4 +421,11 @@
         android:layout_height="10dp"
         android:alpha="0"
         android:importantForAccessibility="no" />
+    <include
+        layout="@layout/airplay_music_card"
+        android:layout_width="300dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top|end"
+        android:layout_marginTop="126dp"
+        android:layout_marginEnd="54dp" />
 </FrameLayout>

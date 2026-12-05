@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/airplayMusic"
+    android:layout_width="300dp"
+    android:layout_height="wrap_content"
+    android:background="@drawable/airplay_music_bg"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="10dp"
+    android:paddingTop="9dp"
+    android:paddingEnd="10dp"
+    android:paddingBottom="9dp"
+    android:visibility="gone">
+
+    <ImageView
+        android:id="@+id/airplayArtwork"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/airplay_artwork_bg"
+        android:clipToOutline="true"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="12dp"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/airplayTrack"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@string/font_medium"
+            android:singleLine="true"
+            android:textColor="@drawable/pill_text"
+            android:textSize="15sp" />
+
+        <TextView
+            android:id="@+id/airplayArtist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:ellipsize="end"
+            android:fontFamily="@string/font_regular"
+            android:singleLine="true"
+            android:textColor="#B3FFFFFF"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <ImageButton
+        android:id="@+id/airplayPlayPause"
+        android:layout_width="42dp"
+        android:layout_height="42dp"
+        android:background="@drawable/pill_bg"
+        android:clickable="true"
+        android:focusable="true"
+        android:scaleType="centerInside"
+        android:tint="@drawable/pill_text" />
+</LinearLayout>

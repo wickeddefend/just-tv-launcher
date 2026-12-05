@@ -1,0 +1,5 @@
+<resources>
+    <string name="builtin_airplay">AirPlay</string>
+    <string name="builtin_airplay_play">Play</string>
+    <string name="builtin_airplay_pause">Pause</string>
+</resources>

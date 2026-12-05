@@ -32,6 +32,8 @@ import androidx.core.os.ConfigurationCompat
 import androidx.lifecycle.LifecycleService
 import androidx.lifecycle.lifecycleScope
 import androidx.media.app.NotificationCompat as MediaNotificationCompat
+import com.gathin.tvhome.AirPlayMusic
+import com.gathin.tvhome.AirPlayStatus
 import io.github.jqssun.airplay.MainActivity
 import io.github.jqssun.airplay.Prefs
 import io.github.jqssun.airplay.R
@@ -65,6 +67,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 
 data class VideoPlaybackInfo(
@@ -328,6 +331,26 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             }
         }
         lifecycleScope.launch {
+            combine(_serverState, _connectionCount) { server, connections ->
+                when {
+                    server != ServerState.RUNNING -> AirPlayStatus.State.UNAVAILABLE
+                    connections > 0 -> AirPlayStatus.State.CONNECTED
+                    else -> AirPlayStatus.State.READY
+                }
+            }.collect { AirPlayStatus.publish(it) }
+        }
+        lifecycleScope.launch {
+            val musicVisible = combine(_audioOnly, _connectionCount, _videoPlaybackActive, _mirroringActive) {
+                audio, senders, video, mirror -> audio && senders > 0 && !video && !mirror
+            }
+            combine(musicVisible, _trackInfo, _playing) { visible, track, playing ->
+                Triple(visible, track, playing)
+            }.collect { (visible, track, playing) ->
+                if (visible) AirPlayMusic.publish(track.title, track.artist, track.coverArt, playing) { togglePlayPause() }
+                else AirPlayMusic.clear()
+            }
+        }
+        lifecycleScope.launch {
             prefs.audioConfigFlow()
                 .debounce(AUDIO_CONFIG_DEBOUNCE_MS)
                 .collect { audioRenderer.updateConfig(it) }
@@ -367,7 +390,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             _failStart()
             return
         }
-        val effectiveName = prefs[Prefs.SERVER_NAME].ifBlank { Prefs.SERVER_NAME.def }
+        val effectiveName = ReceiverName.resolve(this, prefs[Prefs.SERVER_NAME])
 
         val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
         wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "airplay:server").apply { acquire() }
@@ -624,6 +647,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onDestroy() {
+        AirPlayMusic.clear()
+        AirPlayStatus.publish(AirPlayStatus.State.UNAVAILABLE)
         stopServer()
         dacpPlayer.release()
         mediaReceiver?.let {
@@ -652,6 +677,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onVideoPlay(location: String, startPositionSeconds: Float) {
+        val openingVideo = !_videoPlaybackActive.value
         _videoLocation.value = location
         _videoPlaySeq.value++
         _videoPollSuppressed = false
@@ -660,6 +686,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         _videoPlaybackSize.value = null
         _videoTitle.value = ""
         _videoPlaybackActive.value = true
+        if (openingVideo && shouldLaunchOnConnect()) launchMainActivity()
         airPlayVideoPlayer.play(location, startPositionSeconds)
         // claim media-button routing for keys that arrive as media-session events
         mediaSession?.isActive = true
@@ -694,7 +721,9 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             _videoAspect.value = w / h
             _videoResolution.value = "${w.toInt()}x${h.toInt()}"
             videoRenderer.setResolution(w.toInt(), h.toInt())
+            val openingMirror = !_mirroringActive.value
             _mirroringActive.value = true
+            if (openingMirror && shouldLaunchOnConnect()) launchMainActivity()
         }
         log("Video size: ${srcW}x${srcH} -> ${w}x${h}")
     }
@@ -794,10 +823,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     override fun onConnectionInit() {
-        val firstConnection = _connectionCount.value == 0
         _connectionCount.value++
         log("Sender connected (${_connectionCount.value})")
-        if (firstConnection && shouldLaunchOnConnect()) launchMainActivity()
     }
 
     override fun onConnectionDestroy() {
@@ -1106,7 +1133,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     private fun _buildMediaNotification(): Notification {
-        val intent = Intent(this, MainActivity::class.java)
+        val intent = Intent(this, com.gathin.tvhome.MainActivity::class.java)
         val pi = PendingIntent.getActivity(this, 0, intent, PendingIntent.FLAG_IMMUTABLE)
         val info = _trackInfo.value
         val isAudio = _audioOnly.value && info.title.isNotEmpty()
@@ -1145,7 +1172,8 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     private fun launchMainActivity() {
         Handler(Looper.getMainLooper()).post {
             val launchIntent = Intent(this, MainActivity::class.java)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_REORDER_TO_FRONT)
+                .putExtra(MainActivity.EXTRA_OPENED_BY_CAST, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             try {
                 startActivity(launchIntent)
             } catch (e: Exception) {

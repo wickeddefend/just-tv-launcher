@@ -58,6 +58,7 @@ fun SettingsScreen(viewModel: MainViewModel) {
     val autoStart by viewModel.pref(Prefs.AUTO_START).collectAsState()
     val bootAutoStart by viewModel.pref(Prefs.BOOT_AUTO_START).collectAsState()
     val runInBackground by viewModel.pref(Prefs.RUN_IN_BACKGROUND).collectAsState()
+    val closeCastWindow by viewModel.pref(Prefs.CLOSE_CAST_WINDOW).collectAsState()
     val serverPort by viewModel.pref(Prefs.SERVER_PORT).collectAsState()
     val audioLatencyMs by viewModel.pref(Prefs.AUDIO_LATENCY_MS).collectAsState()
     val forceSwAlac by viewModel.pref(Prefs.FORCE_SW_ALAC).collectAsState()
@@ -176,6 +177,13 @@ fun SettingsScreen(viewModel: MainViewModel) {
             trailingContent = {
                 Switch(checked = autoLaunch, onCheckedChange = null)
             }
+        )
+
+        SettingSwitch(
+            title = stringResource(R.string.setting_close_cast_window),
+            description = stringResource(R.string.setting_close_cast_window_desc),
+            checked = closeCastWindow,
+            onCheckedChange = { viewModel.set(Prefs.CLOSE_CAST_WINDOW, it) }
         )
 
         SectionHeader(stringResource(R.string.section_display))

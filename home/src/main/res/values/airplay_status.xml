@@ -1,0 +1,7 @@
+<resources>
+    <string name="airplay_status_starting">AirPlay · Starting</string>
+    <string name="airplay_status_ready">AirPlay · Ready</string>
+    <string name="airplay_status_connected">AirPlay · Connected</string>
+    <string name="airplay_status_unavailable">AirPlay · Offline</string>
+    <string name="airplay_clock_saver">CleanYourTV · AirPlay Clock</string>
+</resources>

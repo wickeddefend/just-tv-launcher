@@ -29,22 +29,17 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:banner="@drawable/banner"
-        android:label="@string/app_name"
+        android:label="CleanYourTV AirPlay"
         android:supportsRtl="true"
         android:theme="@style/Theme.AirPlayServer">
 
         <activity
             android:name=".MainActivity"
-            android:exported="true"
+            android:taskAffinity="com.gathin.tvhome.airplay.receiver"
+            android:exported="false"
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
-            android:launchMode="singleTop">
-            <intent-filter>
-                <action android:name="android.intent.action.MAIN" />
-                <category android:name="android.intent.category.LAUNCHER" />
-                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
-            </intent-filter>
-        </activity>
+            android:launchMode="singleTask" />
 
         <service
             android:name=".service.AirPlayService"

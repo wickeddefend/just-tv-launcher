@@ -238,8 +238,23 @@ final class WallpaperPlayer {
     }
 
     /** The displayed picture's name, faded across a change; a picture without a name hides the caption. */
+    private boolean captionSuppressed;
+
+    void setCaptionSuppressed(boolean suppressed) {
+        if (caption == null || captionSuppressed == suppressed) return;
+        captionSuppressed = suppressed;
+        caption.animate().cancel();
+        if (suppressed) {
+            caption.setAlpha(0f);
+            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        } else {
+            caption.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_AUTO);
+            showCaption(false);
+        }
+    }
+
     private void showCaption(boolean fade) {
-        if (caption == null) return;
+        if (caption == null || captionSuppressed) return;
         String name = names.get(displayed);
         caption.animate().cancel();
         if (name == null) {
