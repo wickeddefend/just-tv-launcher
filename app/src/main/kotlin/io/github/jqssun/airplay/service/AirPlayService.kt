@@ -45,6 +45,7 @@ import io.github.jqssun.airplay.realDisplaySize
 import io.github.jqssun.airplay.audio.DacpController
 import io.github.jqssun.airplay.audio.DacpPlayer
 import io.github.jqssun.airplay.audio.DmapParser
+import io.github.jqssun.airplay.audio.PausedAirPlayProgress
 import io.github.jqssun.airplay.audio.TrackInfo
 import io.github.jqssun.airplay.audio.VolumeBroadcast
 import io.github.jqssun.airplay.bridge.LogListener
@@ -160,6 +161,7 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private val _playing = MutableStateFlow(true)
     val playing = _playing.asStateFlow()
+    private val pausedProgress = PausedAirPlayProgress()
 
     @Volatile private var _progressBaseMs = 0L
     @Volatile private var _progressBaseTime = 0L
@@ -707,10 +709,12 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         clearPin()
         audioRenderer.start()
         audioRenderer.setFormat(ct, spf)
-        if (!usingScreen) _setPlaying(true)
-        if (!usingScreen && !_audioOnly.value) {
-            // pure music streaming (not screen mirroring audio)
-            _setAudioOnly(true)
+        if (!usingScreen) _mainHandler.post {
+            // A repeated format callback in the same music session is not a play command.
+            if (!_audioOnly.value) {
+                _setPlaying(true)
+                _setAudioOnly(true)
+            }
         }
         log("Audio format: ct=$ct spf=$spf screen=$usingScreen")
     }
@@ -893,17 +897,24 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         val durMs = ((end - start) / rate * 1000).toLong().coerceAtLeast(0)
         // pause/resume transitions emit degenerate progress; keep the last good value
         if (durMs <= 0) return
-        _positionMs.value = posMs
-        _durationMs.value = durMs
-        _progressBaseMs = posMs
-        _progressBaseTime = SystemClock.elapsedRealtime()
-        _playing.value = true
-        _updatePlaybackState()
-        _refreshDacpPlayer()
+        val receivedAt = SystemClock.elapsedRealtime()
+        _mainHandler.post {
+            if (_connectionCount.value == 0) return@post
+            val now = SystemClock.elapsedRealtime()
+            if (!_playing.value && pausedProgress.indicatesResume(start, posMs, receivedAt)) {
+                _playing.value = true
+            }
+            _positionMs.value = posMs
+            _durationMs.value = durMs
+            _progressBaseMs = posMs
+            _progressBaseTime = if (_playing.value) now else 0
+            _updatePlaybackState()
+            _refreshDacpPlayer()
+        }
     }
 
     override fun onAudioTeardown() {
-        _setPlaying(false)
+        _mainHandler.post { _setPlaying(false) }
     }
 
     override fun onDacpId(dacpId: String, activeRemote: String) {
@@ -956,17 +967,18 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     }
 
     private fun _setPlaying(playing: Boolean) {
-        _playing.value = playing
-        _refreshDacpPlayer()
-        if (playing) {
-            // resume extrapolation from current position
-            _progressBaseMs = _positionMs.value
-            _progressBaseTime = SystemClock.elapsedRealtime()
-        } else {
-            // freeze position
-            _positionMs.value = currentPositionMs()
-            _progressBaseTime = 0
+        if (Looper.myLooper() != mainLooper) {
+            _mainHandler.post { _setPlaying(playing) }
+            return
         }
+        val position = currentPositionMs()
+        val now = SystemClock.elapsedRealtime()
+        if (!playing) pausedProgress.paused(now)
+        _playing.value = playing
+        _positionMs.value = position
+        _progressBaseMs = position
+        _progressBaseTime = if (playing) now else 0
+        _refreshDacpPlayer()
         _updatePlaybackState()
     }
 

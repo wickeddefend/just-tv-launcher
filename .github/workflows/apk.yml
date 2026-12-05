@@ -43,7 +43,7 @@ jobs:
           "$sdkmanager" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
 
       - name: Run tests and build debug APK
-        run: ./gradlew --no-daemon :home:testDebugUnitTest :app:assembleDebug
+        run: ./gradlew --no-daemon :home:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
 
       - name: Verify the APK and prepare checksums
         shell: bash
