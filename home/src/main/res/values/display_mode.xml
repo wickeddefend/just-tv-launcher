@@ -4,5 +4,5 @@
     <string name="display_mode_night">Night</string>
     <string name="display_mode_selected">Selected</string>
     <string name="display_mode_failed">Theme changed. TV backlight stayed unchanged.</string>
-    <string name="display_mode_quick_menu">Display mode shortcut · %1$s</string>
+    <string name="display_mode_quick_menu_label">Display mode shortcut</string>
 </resources>

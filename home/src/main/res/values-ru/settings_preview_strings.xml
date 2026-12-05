@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_preview_wallpaper_active">Текущие обои</string>
+    <string name="settings_preview_wallpaper_missing">В теме нет фона</string>
+    <string name="settings_preview_wallpaper_off">Обои выключены</string>
+    <string name="settings_preview_morning">Утро</string>
+    <string name="settings_preview_evening">Вечер</string>
+    <string name="settings_preview_night">Ночь</string>
+</resources>

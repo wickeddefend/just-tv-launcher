@@ -51,6 +51,11 @@ final class ThemeLibrary {
         return new File(selected, Config.FILE_NAME).isFile() ? selected : null;
     }
 
+    static String activeTitle(Context context) {
+        File selected = selectedDirectory(context);
+        return selected == null ? context.getString(R.string.settings_default_theme) : displayName(selected);
+    }
+
     static File activeDirectory(Context context) {
         File selected = selectedDirectory(context);
         return selected != null ? selected : Config.dir(context);

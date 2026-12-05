@@ -9,9 +9,17 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.os.Bundle;
 import android.provider.Settings;
+import android.graphics.Typeface;
+import android.text.Spannable;
+import android.text.SpannableString;
+import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
+import android.view.KeyEvent;
 import android.view.View;
-import android.widget.TextView;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
+import android.widget.Switch;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import java.io.File;
@@ -27,6 +35,7 @@ public final class LauncherSettingsActivity extends Activity {
     }
 
     static final String EXTRA_REORDER = "com.gathin.tvhome.extra.REORDER_FROM_SETTINGS";
+    private static final String SAVED_CATEGORY = "settings_category";
     private SharedPreferences choices;
     private final TextView[] columnChoices = new TextView[4];
     private final TextView[] rowChoices = new TextView[4];
@@ -34,10 +43,21 @@ public final class LauncherSettingsActivity extends Activity {
     private final TextView[] dockChoices = new TextView[DOCK_OPACITIES.length];
     private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
     private final TextView[] clockChoices = new TextView[CLOCK_FORMATS.length];
+    private SettingsCategoryNavigation categoryNavigation;
+    private SettingsAuroraView aurora;
+    private SettingsThemePreview themePreview;
+    private ImageView themeArt;
+    private TextView themeChoice;
+    private TextView displayModeChoice;
+    private Config previewConfig;
+    private boolean previewNeedsRefresh = true;
+    private boolean reduceMotion;
+    private boolean resumed;
+    private boolean wideAppearance;
     private TextView toolbarButtonsChoice;
     private TextView wallpaperChoice;
-    private TextView animationsChoice;
-    private TextView advancedChoice;
+    private Switch animationsChoice;
+    private Switch advancedChoice;
     private TextView followThemeChoice;
     private TextView openOnStartChoice;
     private int columns;
@@ -53,6 +73,17 @@ public final class LauncherSettingsActivity extends Activity {
         setContentView(R.layout.activity_launcher_settings);
         choices = getSharedPreferences(Config.SETTINGS_NAME, MODE_PRIVATE);
         Config config = Config.load(this);
+        aurora = findViewById(R.id.settingsAurora);
+        reduceMotion = config.reducedMotion;
+        themePreview = findViewById(R.id.settingsThemePreview);
+        themeArt = findViewById(R.id.settingsThemeArt);
+        // Clip the artwork and focus overlay to the same rounded card background.
+        ((View) themeArt.getParent()).setClipToOutline(true);
+        previewConfig = config;
+        setupAppearanceWidth();
+        adaptMetricWidth(R.id.settingsMetricColumns);
+        adaptMetricWidth(R.id.settingsMetricRows);
+        adaptMetricWidth(R.id.settingsMetricDock);
         View reorderChoice = findViewById(R.id.reorderChoice);
         reorderChoice.setVisibility(config.launcherSettingsButton ? View.VISIBLE : View.GONE);
         reorderChoice.setOnClickListener(v -> {
@@ -124,29 +155,28 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
-        TextView airPlayFeature = findViewById(R.id.airplayFeatureChoice);
-        refreshAirPlayFeature(airPlayFeature);
-        airPlayFeature.setOnClickListener(v -> {
-            AirPlayStatus.setFeatureEnabled(this, !AirPlayStatus.isFeatureEnabled(this));
-            refreshAirPlayFeature(airPlayFeature);
-        });
-        findViewById(R.id.displayModeChoice).setOnClickListener(v -> showDisplayModePicker());
-        TextView displayModeShortcut = findViewById(R.id.displayModeShortcut);
-        refreshDisplayModeShortcut(displayModeShortcut);
-        displayModeShortcut.setOnClickListener(v -> {
-            DisplayModes.setShowInQuickMenu(this, !DisplayModes.showInQuickMenu(this));
-            refreshDisplayModeShortcut(displayModeShortcut);
-        });
+        Switch airPlayFeature = findViewById(R.id.airplayFeatureChoice);
+        airPlayFeature.setChecked(AirPlayStatus.isFeatureEnabled(this));
+        airPlayFeature.setOnCheckedChangeListener((view, enabled) ->
+                AirPlayStatus.setFeatureEnabled(this, enabled));
+        displayModeChoice = findViewById(R.id.displayModeChoice);
+        displayModeChoice.setOnClickListener(v -> showDisplayModePicker());
+        Switch displayModeShortcut = findViewById(R.id.displayModeShortcut);
+        displayModeShortcut.setChecked(DisplayModes.showInQuickMenu(this));
+        displayModeShortcut.setOnCheckedChangeListener((view, enabled) ->
+                DisplayModes.setShowInQuickMenu(this, enabled));
         ClockScreensaverSettings.bind(this, findViewById(R.id.screensaverSystemChoice),
                 findViewById(R.id.screensaverNowPlayingChoice));
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
         toolbarButtonsChoice.setOnClickListener(v -> showToolbarButtonsPicker());
-        findViewById(R.id.themeLibraryChoice).setOnClickListener(v -> ThemeLibrary.show(this, this::themeChanged));
+        themeChoice = findViewById(R.id.themeLibraryChoice);
+        themeChoice.setOnClickListener(v -> ThemeLibrary.show(this, this::themeChanged));
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
-        animationsChoice.setOnClickListener(v -> {
-            animations = !animations;
+        animationsChoice.setOnCheckedChangeListener((view, enabled) -> {
+            if (animations == enabled) return;
+            animations = enabled;
             if (!animations) advancedEffects = false;
             choices.edit().putBoolean("animations", animations)
                     .putBoolean("advanced_effects", advancedEffects).apply();
@@ -154,10 +184,12 @@ public final class LauncherSettingsActivity extends Activity {
             refresh();
         });
         advancedChoice = findViewById(R.id.advancedChoice);
-        advancedChoice.setOnClickListener(v -> {
-            if (advancedEffects) {
+        advancedChoice.setOnCheckedChangeListener((view, enabled) -> {
+            if (advancedEffects == enabled) return;
+            if (!enabled) {
                 setAdvanced(false);
             } else {
+                view.setChecked(false);
                 new AlertDialog.Builder(this)
                         .setTitle(R.string.advanced_effects)
                         .setMessage(R.string.advanced_effects_warning)
@@ -179,6 +211,9 @@ public final class LauncherSettingsActivity extends Activity {
                     .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY)
                     .remove(ToolbarButtonStyle.KEY).remove(OpenOnStart.KEY).commit();
             Config current = Config.load(this);
+            previewConfig = current;
+            previewNeedsRefresh = true;
+            reduceMotion = current.reducedMotion;
             columns = current.columns;
             rowsBelowDock = current.rowsBelowDock;
             dockOpacity = current.dockOpacity;
@@ -192,25 +227,101 @@ public final class LauncherSettingsActivity extends Activity {
                 open(new Intent(this, HomeSettingsActivity.class)));
         findViewById(R.id.tvSettingsChoice).setOnClickListener(v ->
                 open(SystemSettings.intent(this, Settings.ACTION_SETTINGS)));
+        View root = findViewById(android.R.id.content);
+        categoryNavigation = new SettingsCategoryNavigation(root,
+                state == null ? SettingsCategoryNavigation.HOME : state.getInt(SAVED_CATEGORY),
+                this::refreshAppearancePreview);
         refresh();
-        if (config.launcherSettingsButton) reorderChoice.requestFocus();
-        else columnChoices[Math.max(0, Math.min(columns - 4, 3))].requestFocus();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        updateMotion();
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        updateMotion();
+        super.onPause();
+    }
+
+    @Override protected void onSaveInstanceState(Bundle outState) {
+        if (categoryNavigation != null) outState.putInt(SAVED_CATEGORY, categoryNavigation.selected());
+        super.onSaveInstanceState(outState);
+    }
+
+    @Override public boolean dispatchKeyEvent(KeyEvent event) {
+        return categoryNavigation != null && categoryNavigation.onKey(event, getCurrentFocus())
+                || super.dispatchKeyEvent(event);
+    }
+
+    private void updateMotion() {
+        if (aurora != null) aurora.setMotionEnabled(resumed && animations && !reduceMotion);
+    }
+
+    private void setupAppearanceWidth() {
+        LinearLayout columnsLayout = findViewById(R.id.settingsAppearanceColumns);
+        View controls = findViewById(R.id.settingsAppearanceControls);
+        columnsLayout.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            float density = getResources().getDisplayMetrics().density;
+            boolean wide = SettingsViewport.showAppearanceSideBySide(right - left, density,
+                    getResources().getConfiguration().fontScale);
+            if (wide == wideAppearance) return;
+            wideAppearance = wide;
+            columnsLayout.setOrientation(wide ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+            controls.setLayoutParams(new LinearLayout.LayoutParams(
+                    wide ? 0 : LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+                    wide ? 0.9f : 0f));
+            LinearLayout.LayoutParams previewLayout = new LinearLayout.LayoutParams(
+                    wide ? 0 : LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT,
+                    wide ? 1.1f : 0f);
+            previewLayout.setMarginStart(wide ? Math.round(16 * density) : 0);
+            previewLayout.topMargin = wide ? 0 : Math.round(14 * density);
+            themePreview.setLayoutParams(previewLayout);
+        });
+    }
+
+    private void adaptMetricWidth(int id) {
+        LinearLayout row = findViewById(id);
+        View label = row.getChildAt(0);
+        View choices = row.getChildAt(1);
+        row.addOnLayoutChangeListener((view, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+            float density = getResources().getDisplayMetrics().density;
+            boolean stacked = (right - left) / density < (getResources().getConfiguration().fontScale > 1.25f ? 510 : 425);
+            if (stacked == (row.getOrientation() == LinearLayout.VERTICAL)) return;
+            row.setOrientation(stacked ? LinearLayout.VERTICAL : LinearLayout.HORIZONTAL);
+            LinearLayout.LayoutParams labelParams = new LinearLayout.LayoutParams(
+                    stacked ? LinearLayout.LayoutParams.MATCH_PARENT : 0, LinearLayout.LayoutParams.WRAP_CONTENT,
+                    stacked ? 0f : 1f);
+            labelParams.setMarginEnd(stacked ? 0 : Math.round(10 * density));
+            label.setLayoutParams(labelParams);
+            LinearLayout.LayoutParams chipParams = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            chipParams.gravity = android.view.Gravity.END;
+            chipParams.topMargin = stacked ? Math.round(6 * density) : 0;
+            choices.setLayoutParams(chipParams);
+        });
+    }
+
+    private void refreshAppearancePreview() {
+        if (categoryNavigation == null || categoryNavigation.selected() != SettingsCategoryNavigation.APPEARANCE
+                || !previewNeedsRefresh) return;
+        previewNeedsRefresh = false;
+        themePreview.bind(previewConfig, themeArt);
+    }
+
+    private void wallpaperChanged() {
+        previewConfig = Config.load(this);
+        previewNeedsRefresh = true;
+        changed();
+        refresh();
     }
 
     private void reverseRow(TextView[] views) {
         LinearLayout row = (LinearLayout) views[0].getParent();
         row.removeAllViews();
         for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
-    }
-
-    private void refreshAirPlayFeature(TextView view) {
-        view.setText(getString(R.string.airplay_feature_state,
-                getString(AirPlayStatus.isFeatureEnabled(this) ? R.string.on : R.string.off)));
-    }
-
-    private void refreshDisplayModeShortcut(TextView view) {
-        view.setText(getString(R.string.display_mode_quick_menu,
-                getString(DisplayModes.showInQuickMenu(this) ? R.string.on : R.string.off)));
     }
 
     private void showDisplayModePicker() {
@@ -224,6 +335,7 @@ public final class LauncherSettingsActivity extends Activity {
                     boolean backlightChanged = DisplayModes.applyBacklight(this, mode);
                     DisplayModes.save(this, mode);
                     changed();
+                    refresh();
                     if (!backlightChanged) {
                         Toast.makeText(this, R.string.display_mode_failed, Toast.LENGTH_SHORT).show();
                     }
@@ -282,14 +394,12 @@ public final class LauncherSettingsActivity extends Activity {
                         choices.edit().putString(Config.WALLPAPER_CHOICE_KEY,
                                 images.get(which).getName()).apply();
                     }
-                    changed();
+                    wallpaperChanged();
                     Toast.makeText(this, R.string.wallpaper_applied, Toast.LENGTH_SHORT).show();
-                    refresh();
                 })
                 .setNeutralButton(R.string.wallpaper_theme_default, (dialog, which) -> {
                     choices.edit().remove(Config.WALLPAPER_CHOICE_KEY).apply();
-                    changed();
-                    refresh();
+                    wallpaperChanged();
                 })
                 .setNegativeButton(android.R.string.cancel, null)
                 .show();
@@ -381,21 +491,35 @@ public final class LauncherSettingsActivity extends Activity {
         for (int i = 0; i < clockChoices.length; i++) {
             clockChoices[i].setSelected(CLOCK_FORMATS[i].equals(clockFormat));
         }
-        animationsChoice.setText(getString(R.string.animations_state,
-                getString(animations ? R.string.on : R.string.off)));
-        advancedChoice.setText(getString(R.string.advanced_effects_state,
-                getString(advancedEffects ? R.string.on : R.string.off)));
+        animationsChoice.setChecked(animations);
+        updateMotion();
+        advancedChoice.setChecked(advancedEffects);
         advancedChoice.setEnabled(animations);
         advancedChoice.setAlpha(animations ? 1f : 0.5f);
         String wallpaperCurrent = choices.getString(Config.WALLPAPER_CHOICE_KEY, null);
-        wallpaperChoice.setText(getString(R.string.wallpaper_state,
+        setCardText(themeChoice, R.string.settings_active_theme, ThemeLibrary.activeTitle(this));
+        setCardText(wallpaperChoice, R.string.wallpaper_label,
                 "none".equals(wallpaperCurrent) ? getString(R.string.wallpaper_none)
                         : wallpaperCurrent != null ? wallpaperCurrent
-                        : getString(R.string.wallpaper_theme_default)));
+                        : getString(previewConfig.wallpaperMoods.isEmpty()
+                                ? R.string.wallpaper_theme_default : R.string.settings_wallpaper_by_time));
+        setCardText(displayModeChoice, R.string.display_mode,
+                getString(DisplayModes.saved(this) == DisplayModes.Mode.NIGHT
+                        ? R.string.display_mode_night : R.string.display_mode_cinema));
+        refreshAppearancePreview();
         openOnStartChoice.setText(getString(R.string.open_on_start_state, openOnStartLabel()));
         toolbarButtonsChoice.setText(getString(R.string.toolbar_buttons_state,
                 getString(ToolbarButtonStyle.read(this).label)));
         followThemeChoice.setSelected(!hasOnTvChoices());
+    }
+
+    private void setCardText(TextView view, int title, String value) {
+        String label = getString(title);
+        SpannableString text = new SpannableString(label + "\n" + value);
+        text.setSpan(new StyleSpan(Typeface.BOLD), 0, label.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        if (!value.isEmpty()) text.setSpan(new RelativeSizeSpan(0.86f), label.length() + 1,
+                text.length(), Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        view.setText(text);
     }
 
     private boolean hasOnTvChoices() {
