@@ -134,6 +134,7 @@ public final class LauncherSettingsActivity extends Activity {
                 findViewById(R.id.screensaverNowPlayingChoice));
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
         toolbarButtonsChoice.setOnClickListener(v -> showToolbarButtonsPicker());
+        findViewById(R.id.themeLibraryChoice).setOnClickListener(v -> ThemeLibrary.show(this, this::themeChanged));
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -222,8 +223,13 @@ public final class LauncherSettingsActivity extends Activity {
                 .show();
     }
 
+    private void themeChanged() {
+        changed();
+        finish();
+    }
+
     private void showWallpaperPicker() {
-        File dir = Config.dir(this);
+        File dir = ThemeLibrary.activeDirectory(this);
         List<File> images = new java.util.ArrayList<>(WallpaperRotation.images(
                 dir == null ? null : new File(dir, "wallpapers")));
         // A theme with a single wallpaper.jpg offers that picture too (Config maps the choice back to it).

@@ -1,0 +1,75 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "name": "Ambient Glass",
+      "preview": "ambient-glass/screenshot.png",
+      "slug": "ambient-glass",
+      "files": [
+        {
+          "path": "config.json",
+          "sha256": "a83fccb63a28e92894cf766fdbffa38831e4cc9baaecfdb1d578f07111390c7f"
+        },
+        {
+          "path": "wallpapers/01-alps-switzerland.jpg",
+          "sha256": "04870c00e8bd7ccd213bae6f6f271abf906b5f8aa191c3ac7f4fcf3d66535451"
+        },
+        {
+          "path": "wallpapers/02-atacama-chile.jpg",
+          "sha256": "cfedd37d03f6ade3294814cf3434df13b8ddb4a4787b520851f5f49845458258"
+        },
+        {
+          "path": "wallpapers/03-blue-horizons.jpg",
+          "sha256": "1840e34fc6044b6863a291903e1677bf42742aef68323a1cdff1f8571d1f780d"
+        },
+        {
+          "path": "wallpapers/04-emerald-lake.jpg",
+          "sha256": "3faad3edbebd40a0c904d04c39afc7d6e39b78c26dad48eeb813b5e80ecff179"
+        },
+        {
+          "path": "wallpapers/05-occitanie-france.jpg",
+          "sha256": "b2e6431af860f9f925cbc57b4d237e52ff7954a149dce883fee38b37dc3c3b83"
+        },
+        {
+          "path": "wallpapers/06-alpine-waterscape.jpg",
+          "sha256": "cebb52023f8ae8b74a8754e1538f83708f23bb63c144064dcf71d007e153d13f"
+        },
+        {
+          "path": "wallpapers/07-mount-baker.jpg",
+          "sha256": "652760829c093124f35261bf78b4a4ce563c7f7890ff68aa44289b791c2fdbcb"
+        },
+        {
+          "path": "wallpapers/08-shrine-pass-road.jpg",
+          "sha256": "524cc476aa1aac25087b2a62dd1febf17510564fa65b4d1776c3384d84941d75"
+        },
+        {
+          "path": "wallpapers/captions.txt",
+          "sha256": "07d01eb81c19c28b0fa653328e641e112c43aa395b12dd4338ec725f69bdee80"
+        }
+      ]
+    },
+    {
+      "name": "Japanese Forest",
+      "preview": "japanese-forest/screenshot.png",
+      "slug": "japanese-forest",
+      "files": [
+        {
+          "path": "config.json",
+          "sha256": "139048a33b9f762730a65073372f72ce8372c01cf971d11e833c03efa36c1a82"
+        },
+        {
+          "path": "wallpapers/evening.jpg",
+          "sha256": "b5a2b5e1e7dc9ee0a0e53408cdbf98f2162396a7dd123743bca4dd4604e9c747"
+        },
+        {
+          "path": "wallpapers/morning.jpg",
+          "sha256": "e046a721bb9bbd3f1f2979a6b7fe753bdae33624e263599c0ab29f2999c0adfd"
+        },
+        {
+          "path": "wallpapers/night.jpg",
+          "sha256": "0c4c0d4f9a08b71fdd9499ef3b31e06964db6254a18baa1c18f0f76859a30df4"
+        }
+      ]
+    }
+  ]
+}
