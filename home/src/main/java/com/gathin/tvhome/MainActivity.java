@@ -148,6 +148,9 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private FrameLayout root;
     private WallpaperPlayer wallpaperPlayer;
     private boolean musicCardVisible;
+    private DisplayModes.Mode displayMode;
+    private NightWallpaperView nightWallpaper;
+    private long nightWallpaperIntervalMs;
     private GlassView glass;
     private View ambient;
     private TextView heroName;
@@ -517,6 +520,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         // the theme's background, so launch looks the same.
         getWindow().setBackgroundDrawable(null);
         wallpaperPlayer = new WallpaperPlayer(this, root, cfg);
+        displayMode = DisplayModes.saved(this);
+        nightWallpaper = findViewById(R.id.nightWallpaper);
+        nightWallpaperIntervalMs = cfg.wallpaperRotationMinutes * 60_000L;
+        showModeWallpaper();
         sky = findViewById(R.id.sky);
         sky.setIntensity(cfg.skyIntensity);
         glass = findViewById(R.id.glass);
@@ -1151,6 +1158,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         if (gameDay != null) gameDay.start();
         sky.update();
         wallpaperPlayer.start();
+        showModeWallpaper();
         handler.postDelayed(minuteTick, MINUTE_MS);
         if (festive && lamp != null) {
             lamp.start();
@@ -1325,6 +1333,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         root.removeCallbacks(showIdleClock);
         endReorder();   // Home or another app while reordering keeps the order so far
         wallpaperPlayer.stop();
+        nightWallpaper.stopRotation();
         stopAmbientAnimation();
         hero.animate().cancel();
         ambient.animate().cancel();
@@ -3708,6 +3717,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (220 * density));
+        addSettingsMenuRow(rows, popup, R.drawable.ic_display_mode, R.string.display_mode,
+                () -> root.post(this::showDisplayModes));
         // Inputs opens its own list once this one has closed.
         if (showInputsMenuRow) addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.inputs), -1, () -> root.post(this::showInputs));
         addInputRow(rows, popup, R.drawable.ic_wifi, getString(R.string.quick_network), -1, this::openNetworkPill);
@@ -3732,7 +3743,47 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     private void updateWallpaperCaption() {
-        wallpaperPlayer.setCaptionSuppressed(musicCardVisible);
+        wallpaperPlayer.setCaptionSuppressed(musicCardVisible || displayMode == DisplayModes.Mode.NIGHT);
+    }
+
+    private void showModeWallpaper() {
+        nightWallpaper.show(displayMode == DisplayModes.Mode.NIGHT, resumed, !reducedMotion, nightWallpaperIntervalMs);
+        updateWallpaperCaption();
+    }
+
+    private void showDisplayModes() {
+        View anchor = findViewById(R.id.btnSettings);
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        PopupWindow popup = glassPopup(panel, (int) (220 * density));
+        View cinema = addDisplayModeRow(rows, popup, DisplayModes.Mode.CINEMA, R.drawable.ic_livetv,
+                R.string.display_mode_cinema);
+        View night = addDisplayModeRow(rows, popup, DisplayModes.Mode.NIGHT, R.drawable.ic_display_night,
+                R.string.display_mode_night);
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popup.setWidth(Math.max((int) (220 * density), Math.min(panel.getMeasuredWidth(), (int) (360 * density))));
+        dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
+        (displayMode == DisplayModes.Mode.NIGHT ? night : cinema).requestFocus();
+    }
+
+    private View addDisplayModeRow(LinearLayout rows, PopupWindow popup, DisplayModes.Mode mode,
+                                   int icon, int title) {
+        View row = addInputRow(rows, popup, icon, getString(title), -1, () -> {
+            boolean backlightChanged = DisplayModes.applyBacklight(this, mode);
+            DisplayModes.save(this, mode);
+            displayMode = mode;
+            showModeWallpaper();
+            if (!backlightChanged) {
+                Toast.makeText(this, R.string.display_mode_failed, Toast.LENGTH_SHORT).show();
+            }
+        });
+        if (mode == displayMode) {
+            TextView status = row.findViewById(R.id.status);
+            status.setText(R.string.display_mode_selected);
+            status.setVisibility(View.VISIBLE);
+            row.findViewById(R.id.dot).setVisibility(View.VISIBLE);
+        }
+        return row;
     }
 
     /** The header opens launcher settings directly; hold OK keeps the extra home actions available. */
@@ -3752,6 +3803,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (vendor != null) open(vendor);
             });
         }
+        addSettingsMenuRow(rows, popup, R.drawable.ic_display_mode, R.string.display_mode,
+                () -> root.post(this::showDisplayModes));
         if (moduleCards) addSettingsMenuRow(rows, popup, R.string.module_cards, this::showModuleCards);
         if (dockRow) addSettingsMenuRow(rows, popup, R.string.dock_edit, this::startDockEdit);
         addSettingsMenuRow(rows, popup, R.string.reorder, this::toggleReorder);

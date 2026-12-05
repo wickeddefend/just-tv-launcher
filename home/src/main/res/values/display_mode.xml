@@ -1,0 +1,7 @@
+<resources>
+    <string name="display_mode">Display mode</string>
+    <string name="display_mode_cinema">Cinema</string>
+    <string name="display_mode_night">Night</string>
+    <string name="display_mode_selected">Selected</string>
+    <string name="display_mode_failed">Theme changed. TV backlight stayed unchanged.</string>
+</resources>
