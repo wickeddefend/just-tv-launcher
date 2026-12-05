@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.Canvas;
+import android.graphics.Matrix;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.DisplayMetrics;
 import android.util.Log;
@@ -33,6 +35,7 @@ import java.util.concurrent.Executors;
 final class WallpaperPlayer {
     private final FrameLayout root;
     private final ImageView image;
+    private final boolean alignBottom;
     private final int backgroundColor;
     private final List<File> files;
     private final long interval;
@@ -86,7 +89,9 @@ final class WallpaperPlayer {
         width = metrics.widthPixels;
         height = metrics.heightPixels;
         image = new ImageView(context);
-        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        alignBottom = config.wallpaperAlignBottom;
+        image.setScaleType(alignBottom ? ImageView.ScaleType.MATRIX : ImageView.ScaleType.CENTER_CROP);
+        if (alignBottom) image.addOnLayoutChangeListener((v, l, t, r, b, oldL, oldT, oldR, oldB) -> updateBottomCrop());
         image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
         names = config.wallpaperCaptions && config.wallpaperEnabled && !files.isEmpty()
                 ? WallpaperCaptions.read(files.get(0).getParentFile()) : Collections.emptyMap();
@@ -287,7 +292,21 @@ final class WallpaperPlayer {
         // The wallpaper covers the whole root; avoid drawing the fallback colour under it.
         root.setBackground(null);
         image.setImageBitmap(bitmap);
+        if (alignBottom) updateBottomCrop();
         if (old != null && old != bitmap) image.postDelayed(old::recycle, 500);
+    }
+
+    /** Cover the view without stretching, centering horizontally and cropping excess height from the top. */
+    private void updateBottomCrop() {
+        Drawable drawable = image.getDrawable();
+        int w = image.getWidth(), h = image.getHeight();
+        if (drawable == null || w <= 0 || h <= 0) return;
+        int dw = drawable.getIntrinsicWidth(), dh = drawable.getIntrinsicHeight();
+        float scale = Math.max((float) w / dw, (float) h / dh);
+        Matrix matrix = new Matrix();
+        matrix.setScale(scale, scale);
+        matrix.postTranslate((w - dw * scale) / 2f, h - dh * scale);
+        image.setImageMatrix(matrix);
     }
 
     private Bitmap decode(File file) {

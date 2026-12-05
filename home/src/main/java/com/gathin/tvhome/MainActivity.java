@@ -69,6 +69,7 @@ import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.RelativeLayout;
 import android.widget.PopupWindow;
+import android.widget.TextClock;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -527,6 +528,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         sky = findViewById(R.id.sky);
         sky.setIntensity(cfg.skyIntensity);
         glass = findViewById(R.id.glass);
+        if (cfg.dockMonochrome) glass.setVisibility(View.GONE);
         glass.setStyle(cfg.glassStyle);
         if (festive) glass.setAccent(festival.accentColor());
         ambient = findViewById(R.id.ambient);
@@ -700,7 +702,8 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             }
         });
         if (dockRow) grid.addItemDecoration(new DockDecoration(COLUMNS, density, cinematic, cfg.alwaysShowNames, cfg.dockOpacity, cfg.dockGlass, cfg.dockEvenPadding, cfg.dockBand,
-                singleRow, cfg.dockBandAll));
+                singleRow, cfg.dockBandAll,
+                cfg.dockMonochrome ? getResources().getDimension(R.dimen.compact_dock_tile_radius) : 0f));
         if (cfg.fadeRows) TopFade.attach(grid, 48 * density);
         // Reduced motion: the tiles are simply there, with no entrance (reloadApps skips it there too).
         if (animations && !reducedMotion) {
@@ -721,14 +724,18 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             int h = b - t;
             // Item height follows the tile size, which follows the columns and the rows that must fit (AppAdapter.tileWidthPx).
             int inner = (r - l) - grid.getPaddingLeft() - grid.getPaddingRight();
-            int tileW = AppAdapter.tileWidthPx(inner, h, COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
-            int itemH = AppAdapter.itemHeightPx(AppAdapter.tileHeightPx(tileW), density);
+            int tileW = cfg.dockMonochrome ? AppAdapter.compactDockTileWidthPx(inner, COLUMNS, density)
+                    : AppAdapter.tileWidthPx(inner, h, COLUMNS, rowsBelowDock, cfg.dockTitle, cfg.dockRow, density);
+            int tileH = cfg.dockMonochrome ? AppAdapter.compactDockTileHeightPx(tileW) : AppAdapter.tileHeightPx(tileW);
+            int itemH = AppAdapter.itemHeightPx(tileH, density);
             int dockRow = itemH + (int) (AppAdapter.DOCK_EXTRA_DP * density);   // item height plus DockDecoration offsets
             int gridRows = itemH * rowsBelowDock;
             // Keep the hero below the header when the library is enabled on a short screen,
             // even when the theme requests an extra visible row below the dock.
             int shelfClearance = cfg.appLibrary ? hero.getMeasuredHeight() + (int) (40 * density) : 0;
-            int want = Math.max(shelfClearance, h - dockRow - gridRows - (int) (AppAdapter.BOTTOM_ROOM_DP * density));
+            int bottomRoom = (int) (AppAdapter.BOTTOM_ROOM_DP * density);
+            if (singleRow) bottomRoom = Math.max(bottomRoom, h * cfg.dockBottomInsetPercent / 100);
+            int want = Math.max(shelfClearance, h - dockRow - gridRows - bottomRoom);
             // Where the rows cannot fit even at the smallest tile (3 rows with the title on), the title keeps its
             // room above the dock and the last rows run off the bottom instead of the title drawing over the clock.
             if (MainActivity.this.dockRow && cfg.dockTitle && rowsBelowDock > 0) want = Math.max(want, (int) (AppAdapter.TITLE_ROOM_DP * density));
@@ -936,6 +943,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnSettings.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
+        if (cfg.compactHomeHeader) useCompactHomeHeader();
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
             List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, airplayButton, btnReorder, btnLibraryTop, btnSettings));
@@ -3086,6 +3094,60 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     private boolean libraryFromTopBar;
     /** The open library came from the VPN pill (vpn_pill, no VPN app): closing it returns there while the pill still shows. */
     private boolean libraryFromVpnPill;
+
+    private void useCompactHomeHeader() {
+        TextClock clock = findViewById(R.id.clock);
+        TextClock ampm = findViewById(R.id.ampm);
+        TextClock date = findViewById(R.id.date);
+        clock.setTextSize(32f);
+        ampm.setTextSize(12f);
+        date.setTextSize(16f);
+        date.setAllCaps(false);
+        date.setLetterSpacing(0f);
+        date.setSingleLine(true);
+        String format = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "EEE MMM d");
+        date.setFormat12Hour(format);
+        date.setFormat24Hour(format);
+        date.setTextColor(0xD9FFFFFF);
+
+        ViewGroup.MarginLayoutParams left = (ViewGroup.MarginLayoutParams) clockBlock.getLayoutParams();
+        left.setMarginStart(Math.round(12 * density));
+        left.topMargin = Math.round(7 * density);
+        clockBlock.setLayoutParams(left);
+
+        LinearLayout bar = findViewById(R.id.topButtons);
+        RelativeLayout.LayoutParams barParams = (RelativeLayout.LayoutParams) bar.getLayoutParams();
+        barParams.removeRule(RelativeLayout.ALIGN_BOTTOM);
+        barParams.addRule(RelativeLayout.ALIGN_TOP, R.id.leftBlock);
+        barParams.setMarginEnd(Math.round(8 * density));
+        barParams.bottomMargin = 0;
+        bar.setLayoutParams(barParams);
+        bar.setGravity(Gravity.CENTER_VERTICAL);
+
+        for (int i = 0; i < bar.getChildCount(); i++) {
+            View button = bar.getChildAt(i);
+            if (!(button instanceof TextView)) continue;
+            if (button.getId() == R.id.airplayStatus) button.setBackgroundResource(R.drawable.compact_home_button);
+            else styleCompactHomeButton((TextView) button);
+        }
+    }
+
+    private void styleCompactHomeButton(TextView button) {
+        boolean labelled = button.getText() != null && button.getText().length() > 0;
+        ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) button.getLayoutParams();
+        params.width = labelled ? ViewGroup.LayoutParams.WRAP_CONTENT : Math.round(36 * density);
+        params.height = Math.round(36 * density);
+        params.setMarginStart(Math.round(12 * density));
+        button.setLayoutParams(params);
+        button.setTextSize(16f);
+        button.setTextColor(getColorStateList(R.color.compact_home_ink));
+        button.setCompoundDrawableTintList(getColorStateList(R.color.compact_home_ink));
+        button.setCompoundDrawablePadding(Math.round(7 * density));
+        int pad = Math.round(8 * density);
+        button.setPaddingRelative(pad, 0, pad, 0);
+        button.setGravity(labelled ? Gravity.CENTER_VERTICAL | Gravity.START : Gravity.CENTER);
+        button.setBackgroundResource(R.drawable.compact_home_button);
+    }
 
     /** Turns a labelled top pill into the round TopButtonIcon shape: no text, the icon centred by even padding. */
     private void makeIconOnly(TextView pill) {
