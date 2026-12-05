@@ -931,12 +931,14 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         btnInputs.setOnKeyListener(pillKeys);
         btnWifi.setOnKeyListener(pillKeys);
         btnVpn.setOnKeyListener(pillKeys);
+        View airplayButton = findViewById(R.id.airplayStatus);
+        airplayButton.setOnKeyListener(pillKeys);
         btnSettings.setOnKeyListener(pillKeys);
         btnReorder.setOnKeyListener(pillKeys);
         btnLibraryTop.setOnKeyListener(pillKeys);
         for (View button : topAppButtons) button.setOnKeyListener(pillKeys);
         if (advancedEffects) {
-            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, btnReorder, btnLibraryTop, btnSettings));
+            List<View> pills = new ArrayList<>(Arrays.asList(btnInputs, btnWifi, btnVpn, airplayButton, btnReorder, btnLibraryTop, btnSettings));
             pills.addAll(topAppButtons);
             for (View button : pills) {
                 button.setOnFocusChangeListener((view, focused) -> view.animate()
@@ -1094,7 +1096,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             musicCardVisible = visible;
             updateWallpaperCaption();
         });
-        AirPlayStatus.bind(findViewById(R.id.airplayStatus));
+        AirPlayToolbar.bind(findViewById(R.id.airplayStatus), anchor -> {
+            showAirPlayMenu(anchor);
+            return true;
+        });
         AirPlayStatus.ensureReceiver(this);
         stopped = false;
         started = true;
@@ -1358,7 +1363,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     @Override
     protected void onStop() {
         AirPlayMusic.unbind(findViewById(R.id.airplayMusic));
-        AirPlayStatus.unbind(findViewById(R.id.airplayStatus));
+        AirPlayToolbar.unbind(findViewById(R.id.airplayStatus));
         super.onStop();
         started = false;
         unregisterReceiver(timeReceiver);
@@ -3713,6 +3718,22 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
     }
 
     // ---- launcher settings and module cards -------------------------------------------------------
+
+    private void showAirPlayMenu(View anchor) {
+        View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
+        LinearLayout rows = panel.findViewById(R.id.rows);
+        PopupWindow popup = glassPopup(panel, (int) (220 * density));
+        boolean enabled = AirPlayStatus.isReceiverEnabled(this);
+        addSettingsMenuRow(rows, popup, R.drawable.ic_airplay_toolbar,
+                enabled ? R.string.airplay_menu_disable : R.string.airplay_menu_enable,
+                () -> AirPlayStatus.setReceiverEnabled(this, !enabled));
+        addSettingsMenuRow(rows, popup, R.drawable.ic_settings, R.string.airplay_menu_settings,
+                () -> AirPlayToolbar.openSettings(this));
+        panel.measure(View.MeasureSpec.UNSPECIFIED, View.MeasureSpec.UNSPECIFIED);
+        popup.setWidth(Math.max((int) (220 * density), Math.min(panel.getMeasuredWidth(), (int) (360 * density))));
+        dropIn(popup, panel, anchor, getResources().getBoolean(R.bool.rtl_menu_bar) ? Gravity.START : Gravity.END);
+        rows.getChildAt(0).requestFocus();
+    }
 
     /** top_menu: the gear's dropdown, standing in for the Inputs, Wi-Fi and Settings pills. */
     private void showTopMenu() {

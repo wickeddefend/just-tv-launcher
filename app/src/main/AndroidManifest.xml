@@ -35,11 +35,16 @@
 
         <activity
             android:name=".MainActivity"
+            android:theme="@style/Theme.AirPlayServer.Cast"
             android:taskAffinity="com.gathin.tvhome.airplay.receiver"
             android:exported="false"
             android:supportsPictureInPicture="true"
             android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden"
             android:launchMode="singleTask" />
+
+        <activity
+            android:name=".AirPlaySettingsActivity"
+            android:exported="false" />
 
         <service
             android:name=".service.AirPlayService"

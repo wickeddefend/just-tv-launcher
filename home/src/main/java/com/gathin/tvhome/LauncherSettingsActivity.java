@@ -124,6 +124,12 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
+        TextView airPlayFeature = findViewById(R.id.airplayFeatureChoice);
+        refreshAirPlayFeature(airPlayFeature);
+        airPlayFeature.setOnClickListener(v -> {
+            AirPlayStatus.setFeatureEnabled(this, !AirPlayStatus.isFeatureEnabled(this));
+            refreshAirPlayFeature(airPlayFeature);
+        });
         ClockScreensaverSettings.bind(this, findViewById(R.id.screensaverSystemChoice),
                 findViewById(R.id.screensaverNowPlayingChoice));
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
@@ -187,6 +193,11 @@ public final class LauncherSettingsActivity extends Activity {
         LinearLayout row = (LinearLayout) views[0].getParent();
         row.removeAllViews();
         for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
+    }
+
+    private void refreshAirPlayFeature(TextView view) {
+        view.setText(getString(R.string.airplay_feature_state,
+                getString(AirPlayStatus.isFeatureEnabled(this) ? R.string.on : R.string.off)));
     }
 
     private void showToolbarButtonsPicker() {

@@ -22,6 +22,7 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
+import com.gathin.tvhome.AirPlayStatus
 import io.github.jqssun.airplay.service.AirPlayService
 import io.github.jqssun.airplay.ui.MainScreen
 import io.github.jqssun.airplay.ui.theme.AirPlayTheme
@@ -38,7 +39,6 @@ import kotlinx.coroutines.flow.MutableStateFlow
 class MainActivity : ComponentActivity() {
 
     companion object {
-        const val EXTRA_OPENED_BY_CAST = "com.gathin.tvhome.airplay.OPENED_BY_CAST"
         private const val KEY_CAST_WINDOW = "cast_window"
     }
 
@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         castWindow.value = savedInstanceState?.getBoolean(KEY_CAST_WINDOW)
-            ?: intent.getBooleanExtra(EXTRA_OPENED_BY_CAST, false)
+            ?: intent.getBooleanExtra(AirPlayStatus.EXTRA_OPENED_BY_CAST, false)
         enableEdgeToEdge()
         lifecycleScope.launch {
             repeatOnLifecycle(Lifecycle.State.STARTED) {
@@ -85,14 +85,14 @@ class MainActivity : ComponentActivity() {
                     castWindow, viewModel.pref(Prefs.CLOSE_CAST_WINDOW),
                     viewModel.connectionCount, playback
                 ) { fromCast, enabled, senders, media ->
-                    val (video, mirror, audio) = media
+                    val (video, mirror, _) = media
                     if (!fromCast) castVideoSeen = false
                     if (fromCast && (video || mirror)) castVideoSeen = true
                     fromCast && enabled && !video && !mirror &&
                         (senders == 0 || castVideoSeen)
                 }.collectLatest { shouldClose ->
                     if (shouldClose) {
-                        delay(1800)
+                        delay(if (castVideoSeen) 200 else 1800)
                         val currentService = service
                         if (currentService != null && !currentService.videoPlaybackActive.value &&
                             !currentService.mirroringActive.value &&
@@ -168,7 +168,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        castWindow.value = intent.getBooleanExtra(EXTRA_OPENED_BY_CAST, false)
+        castWindow.value = intent.getBooleanExtra(AirPlayStatus.EXTRA_OPENED_BY_CAST, false)
     }
 
     override fun onSaveInstanceState(outState: Bundle) {

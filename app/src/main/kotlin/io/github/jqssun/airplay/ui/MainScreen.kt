@@ -99,7 +99,7 @@ fun MainScreen(
     onLocalNetwork: () -> Unit = {}
 ) {
     var tab by remember { mutableStateOf(Tab.OVERVIEW) }
-    var fullscreen by remember { mutableStateOf(false) }
+    var previewFullscreen by remember { mutableStateOf(false) }
     val pin by viewModel.pinCode.collectAsState()
     val connections by viewModel.connectionCount.collectAsState()
     val audioOnly by viewModel.audioOnly.collectAsState()
@@ -123,27 +123,28 @@ fun MainScreen(
     LaunchedEffect(mirroringActive, audioOnly, videoPlaybackActive, pin) {
         val justStarted = !prevMirroringActive && mirroringActive
         prevMirroringActive = mirroringActive
-        if (justStarted && (playbackOnly || !audioOnly) && !videoPlaybackActive && autoFullscreen && pin == null) {
-            fullscreen = true
+        if (!playbackOnly && justStarted && !audioOnly && !videoPlaybackActive && autoFullscreen && pin == null) {
+            previewFullscreen = true
         }
     }
 
     // manual fullscreen over the idle preview is deliberate; only undo on disconnect
     LaunchedEffect(connections) {
-        if (connections == 0) fullscreen = false
+        if (connections == 0) previewFullscreen = false
     }
 
     // leaving video playback must not fall through to a stale mirroring fullscreen
     LaunchedEffect(videoPlaybackActive) {
-        if (videoPlaybackActive) fullscreen = false
+        if (videoPlaybackActive) previewFullscreen = false
     }
 
+    val fullscreen = if (playbackOnly) mirroringActive && pin == null else previewFullscreen
     val activity = LocalContext.current as? Activity
     val videoScreen = videoPlaybackActive || videoSessionPending
-    LaunchedEffect(fullscreen, videoScreen) {
+    LaunchedEffect(fullscreen, videoScreen, playbackOnly) {
         val window = activity?.window ?: return@LaunchedEffect
         val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (fullscreen || videoScreen) {
+        if (fullscreen || videoScreen || playbackOnly) {
             controller.hide(WindowInsetsCompat.Type.systemBars())
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
         } else {
@@ -498,7 +499,7 @@ fun MainScreen(
 
     // restore system bars when exiting pip back to non-fullscreen
     LaunchedEffect(isInPip) {
-        if (!isInPip && !fullscreen) {
+        if (!isInPip && !fullscreen && !playbackOnly) {
             val window = activity?.window ?: return@LaunchedEffect
             WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
         }
@@ -506,15 +507,15 @@ fun MainScreen(
 
     // exit fullscreen while a pin is being shown so the dialog isn't covered
     LaunchedEffect(pin) {
-        if (pin != null) fullscreen = false
+        if (pin != null) previewFullscreen = false
     }
 
     if (fullscreen) {
-        BackHandler { if (playbackOnly) onCloseWindow() else fullscreen = false }
+        BackHandler { if (playbackOnly) onCloseWindow() else previewFullscreen = false }
         FullscreenVideo(
             viewModel = viewModel,
             video = video,
-            onExitFullscreen = { if (playbackOnly) onCloseWindow() else fullscreen = false },
+            onExitFullscreen = { if (playbackOnly) onCloseWindow() else previewFullscreen = false },
             onPip = onPip
         )
     } else if (playbackOnly) {
@@ -546,7 +547,7 @@ fun MainScreen(
             Box(modifier = Modifier.padding(padding).consumeWindowInsets(padding)) {
                 TabContent(
                     tab, viewModel, video,
-                    onFullscreen = { fullscreen = true }, onPip = onPip, onLocalNetwork = onLocalNetwork,
+                    onFullscreen = { previewFullscreen = true }, onPip = onPip, onLocalNetwork = onLocalNetwork,
                     showAudioMode = audioOnly
                 )
             }
