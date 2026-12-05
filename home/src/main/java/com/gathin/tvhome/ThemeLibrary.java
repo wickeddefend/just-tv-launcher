@@ -1,17 +1,10 @@
 package com.gathin.tvhome;
 
-import android.app.Activity;
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.util.Log;
-import android.view.View;
-import android.widget.ImageView;
-import android.widget.LinearLayout;
-import android.widget.TextView;
-import android.widget.Toast;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -38,6 +31,7 @@ final class ThemeLibrary {
     private static final String SELECTED = "selected";
     private static final String TITLE = ".title";
     private static final String PREFIX = "theme-";
+    static final String PREVIEW = ".preview.jpg";
     private static final String CATALOG_ENTRY = ".catalog";
     private static final int MAX_THEMES = 12;
     private static final ExecutorService IMPORTS = Executors.newSingleThreadExecutor();
@@ -61,183 +55,53 @@ final class ThemeLibrary {
         return selected != null ? selected : Config.dir(context);
     }
 
-    static void show(Activity activity, Runnable onThemeChanged) {
-        List<File> themes = installed(activity);
-        String[] labels = new String[themes.size() + 1];
-        labels[0] = activity.getString(R.string.theme_library_default);
-        int selected = 0;
-        File active = selectedDirectory(activity);
-        for (int i = 0; i < themes.size(); i++) {
-            labels[i + 1] = displayName(themes.get(i));
-            if (themes.get(i).equals(active)) selected = i + 1;
-        }
-        AlertDialog.Builder chooser = new AlertDialog.Builder(activity)
-                .setTitle(R.string.theme_library)
-                .setSingleChoiceItems(labels, selected, (dialog, index) -> {
-                    dialog.dismiss();
-                    File theme = index == 0 ? null : themes.get(index - 1);
-                    if (theme == null ? active == null : theme.equals(active)) return;
-                    select(activity, theme);
-                    onThemeChanged.run();
-                })
-                .setPositiveButton(R.string.theme_catalog_browse, (dialog, which) -> showCatalog(activity, onThemeChanged))
-                .setNegativeButton(android.R.string.cancel, null);
-        if (!themes.isEmpty()) {
-            chooser.setNeutralButton(R.string.theme_library_remove, (dialog, which) -> removeDialog(activity, themes));
-        }
-        chooser.show();
-    }
-
-    private static void removeDialog(Activity activity, List<File> themes) {
-        File active = selectedDirectory(activity);
-        List<File> unused = new ArrayList<>(themes);
-        unused.remove(active);
-        if (unused.isEmpty()) {
-            Toast.makeText(activity, R.string.theme_library_remove_select_other, Toast.LENGTH_LONG).show();
-            return;
-        }
-        String[] labels = new String[unused.size()];
-        for (int index = 0; index < labels.length; index++) labels[index] = displayName(unused.get(index));
-        new AlertDialog.Builder(activity)
-                .setTitle(R.string.theme_library_remove)
-                .setItems(labels, (dialog, index) -> new AlertDialog.Builder(activity)
-                        .setMessage(activity.getString(R.string.theme_library_remove_confirm, labels[index]))
-                        .setPositiveButton(R.string.theme_library_remove, (confirm, which) -> {
-                            File theme = unused.get(index);
-                            if (theme.equals(selectedDirectory(activity))) return;
-                            try {
-                                // Hide it atomically; cleanup need not block the remote.
-                                Path discarded = theme.toPath().resolveSibling(".removed-" + UUID.randomUUID());
-                                Files.move(theme.toPath(), discarded, StandardCopyOption.ATOMIC_MOVE);
-                                IMPORTS.execute(() -> deleteTree(discarded.toFile()));
-                            } catch (IOException e) {
-                                Log.w(TAG, "Could not remove local theme", e);
-                                Toast.makeText(activity, R.string.theme_library_remove_failed, Toast.LENGTH_LONG).show();
-                            }
-                        })
-                        .setNegativeButton(android.R.string.cancel, null)
-                        .show())
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    private static void showCatalog(Activity activity, Runnable onThemeChanged) {
-        Toast.makeText(activity, R.string.theme_catalog_loading, Toast.LENGTH_SHORT).show();
+    static void install(Context context, ThemeCatalog.Entry entry, android.graphics.Bitmap preview,
+                        java.util.function.Consumer<File> completion) {
+        Context app = context.getApplicationContext();
         IMPORTS.execute(() -> {
+            File result = null;
             try {
-                List<ThemeCatalog.Entry> entries = ThemeCatalog.fetch();
-                activity.runOnUiThread(() -> {
-                    if (activity.isFinishing() || activity.isDestroyed()) return;
-                    if (entries.isEmpty()) {
-                        Toast.makeText(activity, R.string.theme_catalog_empty, Toast.LENGTH_LONG).show();
-                        return;
-                    }
-                    String[] labels = new String[entries.size()];
-                    for (int i = 0; i < labels.length; i++) labels[i] = entries.get(i).name;
-                    new AlertDialog.Builder(activity)
-                            .setTitle(R.string.theme_catalog_browse)
-                            .setItems(labels, (dialog, index) ->
-                                    showPreview(activity, entries.get(index), onThemeChanged))
-                            .setNegativeButton(android.R.string.cancel, null)
-                            .show();
-                });
-            } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "Could not load theme catalog", e);
-                showFailure(activity, R.string.theme_catalog_unavailable);
-            }
-        });
-    }
-
-    private static void showPreview(Activity activity, ThemeCatalog.Entry entry, Runnable onThemeChanged) {
-        android.util.DisplayMetrics metrics = activity.getResources().getDisplayMetrics();
-        LinearLayout content = new LinearLayout(activity);
-        content.setOrientation(LinearLayout.VERTICAL);
-        int padding = Math.round(metrics.density * 24);
-        content.setPadding(padding, padding, padding, padding / 2);
-        TextView status = new TextView(activity);
-        status.setText(entry.preview == null ? R.string.theme_catalog_preview_unavailable
-                : R.string.theme_catalog_preview_loading);
-        content.addView(status);
-        ImageView picture = new ImageView(activity);
-        picture.setContentDescription(activity.getString(R.string.theme_catalog_preview_description, entry.name));
-        picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        picture.setVisibility(View.GONE);
-        int height = Math.round(Math.min(metrics.heightPixels * 0.46f, metrics.density * 300));
-        content.addView(picture, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, height));
-        AlertDialog dialog = new AlertDialog.Builder(activity)
-                .setTitle(entry.name)
-                .setView(content)
-                .setPositiveButton(R.string.theme_catalog_install,
-                        (whichDialog, which) -> downloadTheme(activity, entry, onThemeChanged))
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-        if (entry.preview == null) return;
-        dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(false);
-        dialog.setOnDismissListener(ignored -> picture.setImageDrawable(null));
-        IMPORTS.execute(() -> {
-            Bitmap result = null;
-            try {
-                result = ThemeCatalog.loadPreview(entry);
-            } catch (IOException | RuntimeException e) {
-                Log.w(TAG, "Could not load catalog preview", e);
-            }
-            Bitmap image = result;
-            activity.runOnUiThread(() -> {
-                if (activity.isFinishing() || activity.isDestroyed() || !dialog.isShowing()) {
-                    if (image != null) image.recycle();
-                    return;
-                }
-                if (image == null) {
-                    status.setText(R.string.theme_catalog_preview_unavailable);
-                } else {
-                    status.setVisibility(View.GONE);
-                    picture.setImageBitmap(image);
-                    picture.setVisibility(View.VISIBLE);
-                }
-                dialog.getButton(AlertDialog.BUTTON_POSITIVE).setEnabled(true);
-            });
-        });
-    }
-
-    private static void downloadTheme(Activity activity, ThemeCatalog.Entry entry, Runnable onThemeChanged) {
-        Context context = activity.getApplicationContext();
-        Toast.makeText(activity, R.string.theme_catalog_downloading, Toast.LENGTH_SHORT).show();
-        IMPORTS.execute(() -> {
-            try {
-                File theme = catalogTheme(context, entry);
-                activity.runOnUiThread(() -> {
-                    if (activity.isFinishing() || activity.isDestroyed() || theme.equals(selectedDirectory(activity))) {
-                        return;
-                    }
-                    select(activity, theme);
-                    onThemeChanged.run();
-                });
+                result = catalogTheme(app, entry, preview);
             } catch (IOException | JSONException | RuntimeException e) {
                 Log.w(TAG, "Could not install catalog theme", e);
-                showFailure(activity, R.string.theme_catalog_download_failed);
             }
+            File theme = result;
+            new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> completion.accept(theme));
         });
     }
 
-    private static void showFailure(Activity activity, int message) {
-        activity.runOnUiThread(() -> {
-            if (!activity.isFinishing() && !activity.isDestroyed()) {
-                Toast.makeText(activity, message, Toast.LENGTH_LONG).show();
-            }
-        });
+    static boolean remove(Context context, File theme) {
+        if (theme == null || theme.equals(selectedDirectory(context))) return false;
+        try {
+            Path discarded = theme.toPath().resolveSibling(".removed-" + UUID.randomUUID());
+            Files.move(theme.toPath(), discarded, StandardCopyOption.ATOMIC_MOVE);
+            IMPORTS.execute(() -> deleteTree(discarded.toFile()));
+            return true;
+        } catch (IOException e) {
+            Log.w(TAG, "Could not remove local theme", e);
+            return false;
+        }
     }
 
-    private static File catalogTheme(Context context, ThemeCatalog.Entry entry) throws IOException, JSONException {
+    static String fingerprint(File theme) {
+        Path metadata = theme.toPath().resolve(CATALOG_ENTRY);
+        try {
+            if (Files.size(metadata) == 64) {
+                return new String(Files.readAllBytes(metadata), StandardCharsets.US_ASCII);
+            }
+        } catch (IOException ignored) {
+            // An older local theme may not have catalog metadata.
+        }
+        return "";
+    }
+
+    private static File catalogTheme(Context context, ThemeCatalog.Entry entry, Bitmap preview) throws IOException, JSONException {
         Path directory = library(context).toPath();
         Files.createDirectories(directory);
-        byte[] key = entry.fingerprint().getBytes(StandardCharsets.US_ASCII);
+        String key = entry.fingerprint();
         List<File> themes = installed(context);
         for (File theme : themes) {
-            Path metadata = theme.toPath().resolve(CATALOG_ENTRY);
-            if (Files.isRegularFile(metadata) && Files.size(metadata) == key.length
-                    && Arrays.equals(Files.readAllBytes(metadata), key)) {
-                return theme;
-            }
+            if (key.equals(fingerprint(theme))) return theme;
         }
         if (themes.size() >= MAX_THEMES) throw new IOException("Theme library is full");
         Path staging = Files.createTempDirectory(directory, ".import-");
@@ -261,7 +125,16 @@ final class ThemeLibrary {
                 }
             }
             Files.write(staging.resolve(TITLE), entry.name.getBytes(StandardCharsets.UTF_8));
-            Files.write(staging.resolve(CATALOG_ENTRY), key);
+            Files.write(staging.resolve(CATALOG_ENTRY), key.getBytes(StandardCharsets.US_ASCII));
+            if (preview != null) {
+                Path screenshot = staging.resolve(PREVIEW);
+                try (java.io.OutputStream target = Files.newOutputStream(screenshot)) {
+                    preview.compress(Bitmap.CompressFormat.JPEG, 88, target);
+                } catch (IOException | RuntimeException e) {
+                    // A preview is optional; the verified theme files are what matter.
+                    Log.w(TAG, "Could not save an offline preview", e);
+                }
+            }
             Path installed = directory.resolve(PREFIX + UUID.randomUUID());
             return Files.move(staging, installed, StandardCopyOption.ATOMIC_MOVE).toFile();
         } finally {
@@ -269,7 +142,7 @@ final class ThemeLibrary {
         }
     }
 
-    private static String displayName(File theme) {
+    static String displayName(File theme) {
         File title = new File(theme, TITLE);
         try {
             return new String(Files.readAllBytes(title.toPath()), StandardCharsets.UTF_8);
@@ -278,7 +151,7 @@ final class ThemeLibrary {
         }
     }
 
-    private static List<File> installed(Context context) {
+    static List<File> installed(Context context) {
         File[] entries = library(context).listFiles(file -> file.isDirectory() && validId(file.getName())
                 && new File(file, Config.FILE_NAME).isFile());
         List<File> themes = entries == null ? new ArrayList<>() : new ArrayList<>(Arrays.asList(entries));
@@ -304,11 +177,16 @@ final class ThemeLibrary {
         return context.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
-    private static void select(Context context, File theme) {
+    static boolean select(Context context, File theme) {
+        if (java.util.Objects.equals(theme, selectedDirectory(context))) return false;
         SharedPreferences.Editor edit = choices(context).edit();
         if (theme == null) edit.remove(SELECTED);
         else edit.putString(SELECTED, theme.getName());
         edit.apply();
+        SharedPreferences settings = context.getSharedPreferences(Config.SETTINGS_NAME, Context.MODE_PRIVATE);
+        settings.edit().putLong(Config.SETTINGS_REVISION_KEY,
+                settings.getLong(Config.SETTINGS_REVISION_KEY, 0) + 1).apply();
+        return true;
     }
 
     private static void deleteTree(File file) {

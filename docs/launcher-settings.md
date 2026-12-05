@@ -14,6 +14,12 @@ Launcher Settings is one Activity with five persistent category buttons across t
 | **AirPlay** | The first row enables AirPlay globally. Off stops the receiver, hides its Home button and hides the rest of the tab without resetting receiver preferences. Receiver name, PIN and playback behavior are in the tab; technical controls expand on demand. D-pad focus never opens an editor: press OK on a field, then confirm or cancel the edit. Home tap opens an active cast; holding OK toggles receiver power while keeping the Home button available. |
 | **Startup and system** | Show startup app selection only when available; offer Home as the default/no-app choice. Provide actions to set the default Home app and open TV settings, with an honest unsupported state when firmware lacks the relevant intent. Label reset **Reset appearance and startup choice**: restore the settings inherited from the current theme and clear the chosen startup app. Keep the active theme, AirPlay and screensaver preferences. Describe the reset scope beside the action; retain the existing immediate reset behavior. |
 
+## Themes page
+
+- The Theme card opens a dedicated page: one list on the left and a rounded preview on the right, with the preview stacked on narrower displays. Installed themes remain available offline; the catalog appears below them when it loads.
+- Directional focus changes the preview only. OK on **Download** installs without applying; OK on an installed theme asks before applying. Holding OK opens a removal menu on installed themes; the current and default themes cannot be removed.
+- The catalog uses screenshots from the repository. When an installed theme has no saved screenshot, show its wallpaper and label that fallback. Back returns to Appearance; a confirmed change refreshes the settings preview and is picked up by Home.
+
 ## Look, focus and performance
 
 - Bold, deliberately maximalist violet sci-fi style: layered panels, bright neon accents, strong typography, and a wallpaper illustration clipped to the rounded Theme card in all focus states. Reserve the highest contrast for focus and critical controls; default surfaces remain legible across wallpapers. Use native views, lightweight gradients and reusable assets, not a WebView or real-time background blur.
