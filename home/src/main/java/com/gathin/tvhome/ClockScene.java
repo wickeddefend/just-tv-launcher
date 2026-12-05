@@ -12,6 +12,7 @@ final class ClockScene {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Random random = new Random();
     private final View content;
+    private final View musicCard;
     private final ClockRefresh clockRefresh;
     private boolean running;
     private float anchorX = 0.5f;
@@ -29,6 +30,8 @@ final class ClockScene {
 
     ClockScene(View root) {
         content = root.findViewById(R.id.dreamContent);
+        musicCard = root.findViewById(R.id.airplayMusic);
+        musicCard.findViewById(R.id.airplayPlayPause).setVisibility(View.GONE);
         clockRefresh = new ClockRefresh(content);
         content.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> positionForLayout());
     }
@@ -36,6 +39,11 @@ final class ClockScene {
     void start() {
         if (running) return;
         running = true;
+        if (ClockScreensaverSettings.showNowPlaying(musicCard.getContext())) {
+            AirPlayMusic.bind(musicCard, null);
+        } else {
+            musicCard.setVisibility(View.GONE);
+        }
         anchorX = 0.5f;
         anchorY = 0.5f;
         positionForLayout();
@@ -44,7 +52,9 @@ final class ClockScene {
     }
 
     void stop() {
+        if (!running) return;
         running = false;
+        AirPlayMusic.unbind(musicCard);
         handler.removeCallbacks(tick);
         clockRefresh.stop();
     }

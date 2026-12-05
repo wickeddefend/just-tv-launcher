@@ -36,8 +36,6 @@ public class ClockActivity extends Activity {
         super.onResume();
         View root = getWindow().getDecorView();
         AirPlayStatus.bind(root.findViewById(R.id.airplayStatus));
-        AirPlayMusic.bind(root.findViewById(R.id.airplayMusic), null);
-        root.findViewById(R.id.airplayPlayPause).setVisibility(View.GONE);
         AirPlayStatus.ensureReceiver(this);
         scene.start();
     }
@@ -45,7 +43,6 @@ public class ClockActivity extends Activity {
     @Override
     protected void onPause() {
         View root = getWindow().getDecorView();
-        AirPlayMusic.unbind(root.findViewById(R.id.airplayMusic));
         AirPlayStatus.unbind(root.findViewById(R.id.airplayStatus));
         scene.stop();
         super.onPause();

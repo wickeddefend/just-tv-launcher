@@ -22,14 +22,12 @@ public final class ClockDream extends DreamService {
         root = getWindow().getDecorView();
         ClockFormat.apply(root, Config.load(this).clockFormat);
         scene = new ClockScene(root);
-        root.findViewById(R.id.airplayPlayPause).setVisibility(View.GONE);
     }
 
     @Override public void onDreamingStarted() {
         super.onDreamingStarted();
         if (root == null || scene == null) return;
         AirPlayStatus.bind(root.findViewById(R.id.airplayStatus));
-        AirPlayMusic.bind(root.findViewById(R.id.airplayMusic), null);
         AirPlayStatus.ensureReceiver(this);
         scene.start();
     }
@@ -48,7 +46,6 @@ public final class ClockDream extends DreamService {
 
     private void stopScene() {
         if (root != null) {
-            AirPlayMusic.unbind(root.findViewById(R.id.airplayMusic));
             AirPlayStatus.unbind(root.findViewById(R.id.airplayStatus));
         }
         if (scene != null) scene.stop();
