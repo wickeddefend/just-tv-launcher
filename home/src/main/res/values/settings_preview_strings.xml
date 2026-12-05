@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="settings_preview_wallpaper_active">Current wallpaper</string>
+    <string name="settings_preview_wallpaper_missing">No theme artwork</string>
+    <string name="settings_preview_wallpaper_off">Wallpaper is off</string>
+    <string name="settings_preview_morning">Morning</string>
+    <string name="settings_preview_evening">Evening</string>
+    <string name="settings_preview_night">Night</string>
+</resources>

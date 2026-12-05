@@ -4,5 +4,5 @@
     <string name="airplay_menu_disable">Disable AirPlay</string>
     <string name="airplay_menu_settings">AirPlay settings</string>
     <string name="airplay_no_active_cast">Start video or screen mirroring on your device. Hold OK for AirPlay settings.</string>
-    <string name="airplay_feature_state">AirPlay in launcher · %1$s</string>
+    <string name="airplay_feature_label">AirPlay in launcher</string>
 </resources>

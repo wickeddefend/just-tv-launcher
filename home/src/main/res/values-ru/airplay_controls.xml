@@ -4,5 +4,5 @@
     <string name="airplay_menu_disable">Выключить AirPlay</string>
     <string name="airplay_menu_settings">Настройки AirPlay</string>
     <string name="airplay_no_active_cast">Запусти видео или повтор экрана на своём устройстве. Удерживай OK для настроек AirPlay.</string>
-    <string name="airplay_feature_state">AirPlay в лаунчере · %1$s</string>
+    <string name="airplay_feature_label">AirPlay в лаунчере</string>
 </resources>

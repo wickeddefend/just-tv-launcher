@@ -6,6 +6,7 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.provider.Settings;
+import android.widget.Switch;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -20,19 +21,12 @@ final class ClockScreensaverSettings {
         return preferences(context).getBoolean(SHOW_NOW_PLAYING, true);
     }
 
-    static void bind(Activity activity, TextView systemChoice, TextView nowPlayingChoice) {
+    static void bind(Activity activity, TextView systemChoice, Switch nowPlayingChoice) {
         systemChoice.setText(R.string.clock_saver_system_settings);
         systemChoice.setOnClickListener(v -> openSystemSettings(activity));
-        updateLabel(nowPlayingChoice, showNowPlaying(activity));
-        nowPlayingChoice.setOnClickListener(v -> {
-            boolean show = !showNowPlaying(activity);
-            preferences(activity).edit().putBoolean(SHOW_NOW_PLAYING, show).apply();
-            updateLabel(nowPlayingChoice, show);
-        });
-    }
-
-    private static void updateLabel(TextView view, boolean show) {
-        view.setText(show ? R.string.clock_saver_now_playing_on : R.string.clock_saver_now_playing_off);
+        nowPlayingChoice.setChecked(showNowPlaying(activity));
+        nowPlayingChoice.setOnCheckedChangeListener((view, show) ->
+                preferences(activity).edit().putBoolean(SHOW_NOW_PLAYING, show).apply());
     }
 
     private static SharedPreferences preferences(Context context) {
