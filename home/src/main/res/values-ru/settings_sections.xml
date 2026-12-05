@@ -1,0 +1,10 @@
+<resources>
+    <string name="settings_section_home">Главный экран</string>
+    <string name="settings_section_appearance">Оформление</string>
+    <string name="settings_section_clock">Часы и заставка</string>
+    <string name="settings_section_airplay">AirPlay</string>
+    <string name="settings_section_system">Запуск и система</string>
+    <string name="settings_clock_format">Формат времени</string>
+    <string name="settings_reset_title">Сбросить оформление и выбор при запуске</string>
+    <string name="settings_reset_hint">Вернёт оформление текущей темы и сбросит выбор приложения при запуске. Настройки AirPlay и заставки не изменятся.</string>
+</resources>
