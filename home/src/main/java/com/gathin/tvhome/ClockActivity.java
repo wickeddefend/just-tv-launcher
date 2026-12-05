@@ -29,17 +29,24 @@ public class ClockActivity extends Activity {
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN
                 | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_IMMERSIVE);
         scene = new ClockScene(getWindow().getDecorView());
-        scene.useHomeWallpaper(this);
     }
 
     @Override
     protected void onResume() {
         super.onResume();
+        View root = getWindow().getDecorView();
+        AirPlayStatus.bind(root.findViewById(R.id.airplayStatus));
+        AirPlayMusic.bind(root.findViewById(R.id.airplayMusic), null);
+        root.findViewById(R.id.airplayPlayPause).setVisibility(View.GONE);
+        AirPlayStatus.ensureReceiver(this);
         scene.start();
     }
 
     @Override
     protected void onPause() {
+        View root = getWindow().getDecorView();
+        AirPlayMusic.unbind(root.findViewById(R.id.airplayMusic));
+        AirPlayStatus.unbind(root.findViewById(R.id.airplayStatus));
         scene.stop();
         super.onPause();
         finish();   // never left behind in the back stack
