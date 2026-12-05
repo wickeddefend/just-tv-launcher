@@ -130,6 +130,13 @@ public final class LauncherSettingsActivity extends Activity {
             AirPlayStatus.setFeatureEnabled(this, !AirPlayStatus.isFeatureEnabled(this));
             refreshAirPlayFeature(airPlayFeature);
         });
+        findViewById(R.id.displayModeChoice).setOnClickListener(v -> showDisplayModePicker());
+        TextView displayModeShortcut = findViewById(R.id.displayModeShortcut);
+        refreshDisplayModeShortcut(displayModeShortcut);
+        displayModeShortcut.setOnClickListener(v -> {
+            DisplayModes.setShowInQuickMenu(this, !DisplayModes.showInQuickMenu(this));
+            refreshDisplayModeShortcut(displayModeShortcut);
+        });
         ClockScreensaverSettings.bind(this, findViewById(R.id.screensaverSystemChoice),
                 findViewById(R.id.screensaverNowPlayingChoice));
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
@@ -199,6 +206,31 @@ public final class LauncherSettingsActivity extends Activity {
     private void refreshAirPlayFeature(TextView view) {
         view.setText(getString(R.string.airplay_feature_state,
                 getString(AirPlayStatus.isFeatureEnabled(this) ? R.string.on : R.string.off)));
+    }
+
+    private void refreshDisplayModeShortcut(TextView view) {
+        view.setText(getString(R.string.display_mode_quick_menu,
+                getString(DisplayModes.showInQuickMenu(this) ? R.string.on : R.string.off)));
+    }
+
+    private void showDisplayModePicker() {
+        DisplayModes.Mode current = DisplayModes.saved(this);
+        String[] labels = {getString(R.string.display_mode_cinema), getString(R.string.display_mode_night)};
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.display_mode)
+                .setSingleChoiceItems(labels, current.ordinal(), (dialog, index) -> {
+                    dialog.dismiss();
+                    DisplayModes.Mode mode = DisplayModes.Mode.values()[index];
+                    if (mode == current) return;
+                    boolean backlightChanged = DisplayModes.applyBacklight(this, mode);
+                    DisplayModes.save(this, mode);
+                    changed();
+                    if (!backlightChanged) {
+                        Toast.makeText(this, R.string.display_mode_failed, Toast.LENGTH_SHORT).show();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void showToolbarButtonsPicker() {

@@ -3741,8 +3741,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         View panel = getLayoutInflater().inflate(R.layout.popup_inputs, root, false);
         LinearLayout rows = panel.findViewById(R.id.rows);
         PopupWindow popup = glassPopup(panel, (int) (220 * density));
-        addSettingsMenuRow(rows, popup, R.drawable.ic_display_mode, R.string.display_mode,
-                () -> root.post(this::showDisplayModes));
+        if (DisplayModes.showInQuickMenu(this)) {
+            addSettingsMenuRow(rows, popup, R.drawable.ic_display_mode, R.string.display_mode,
+                    () -> root.post(this::showDisplayModes));
+        }
         // Inputs opens its own list once this one has closed.
         if (showInputsMenuRow) addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.inputs), -1, () -> root.post(this::showInputs));
         addInputRow(rows, popup, R.drawable.ic_wifi, getString(R.string.quick_network), -1, this::openNetworkPill);
@@ -3827,8 +3829,10 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                 if (vendor != null) open(vendor);
             });
         }
-        addSettingsMenuRow(rows, popup, R.drawable.ic_display_mode, R.string.display_mode,
-                () -> root.post(this::showDisplayModes));
+        if (DisplayModes.showInQuickMenu(this)) {
+            addSettingsMenuRow(rows, popup, R.drawable.ic_display_mode, R.string.display_mode,
+                    () -> root.post(this::showDisplayModes));
+        }
         if (moduleCards) addSettingsMenuRow(rows, popup, R.string.module_cards, this::showModuleCards);
         if (dockRow) addSettingsMenuRow(rows, popup, R.string.dock_edit, this::startDockEdit);
         addSettingsMenuRow(rows, popup, R.string.reorder, this::toggleReorder);

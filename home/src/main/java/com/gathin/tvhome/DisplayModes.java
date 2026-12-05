@@ -16,16 +16,27 @@ final class DisplayModes {
 
     private static final String PREFERENCES = "display_modes";
     private static final String SELECTED = "selected";
+    private static final String SHOW_IN_QUICK_MENU = "show_in_quick_menu";
     private static final String XIAOMI_BACKLIGHT = "picture_backlight";
 
     private DisplayModes() {}
 
+    static boolean showInQuickMenu(Context context) {
+        return context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getBoolean(SHOW_IN_QUICK_MENU, true);
+    }
+
+    static void setShowInQuickMenu(Context context, boolean show) {
+        context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).edit().putBoolean(SHOW_IN_QUICK_MENU, show).apply();
+    }
+
     static Mode saved(Context context) {
         String name = context.getSharedPreferences(PREFERENCES, Context.MODE_PRIVATE).getString(SELECTED, "");
-        for (Mode mode : Mode.values()) {
-            if (mode.name().equals(name)) return mode;
-        }
-        return null;
+        return modeForSelection(name);
+    }
+
+    /** Resolve the default without persisting the choice or changing hardware settings. */
+    static Mode modeForSelection(String name) {
+        return Mode.NIGHT.name().equals(name) ? Mode.NIGHT : Mode.CINEMA;
     }
 
     static void save(Context context, Mode mode) {

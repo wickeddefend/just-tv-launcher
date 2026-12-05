@@ -113,6 +113,17 @@
             android:layout_marginTop="18dp" />
 
         <TextView
+            android:id="@+id/displayModeChoice"
+            style="@style/SettingsRow"
+            android:layout_marginTop="18dp"
+            android:text="@string/display_mode" />
+
+        <TextView
+            android:id="@+id/displayModeShortcut"
+            style="@style/SettingsRow"
+            android:layout_marginTop="10dp" />
+
+        <TextView
             android:id="@+id/screensaverSystemChoice"
             style="@style/SettingsRow"
             android:layout_marginTop="18dp" />
