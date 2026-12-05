@@ -221,7 +221,6 @@ public final class LauncherSettingsActivity extends Activity {
                 .setSingleChoiceItems(labels, current.ordinal(), (dialog, index) -> {
                     dialog.dismiss();
                     DisplayModes.Mode mode = DisplayModes.Mode.values()[index];
-                    if (mode == current) return;
                     boolean backlightChanged = DisplayModes.applyBacklight(this, mode);
                     DisplayModes.save(this, mode);
                     changed();
