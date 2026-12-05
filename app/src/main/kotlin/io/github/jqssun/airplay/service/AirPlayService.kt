@@ -69,6 +69,8 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 data class VideoPlaybackInfo(
@@ -350,6 +352,24 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
             }.collect { (visible, track, playing) ->
                 if (visible) AirPlayMusic.publish(track.title, track.artist, track.coverArt, playing) { togglePlayPause() }
                 else AirPlayMusic.clear()
+            }
+        }
+        lifecycleScope.launch {
+            combine(_audioOnly, _connectionCount, _videoPlaybackActive, _mirroringActive, _playing) {
+                audio, senders, video, mirror, playing ->
+                audio && senders > 0 && !video && !mirror && !playing
+            }.collectLatest { watch ->
+                if (!watch) return@collectLatest
+                // An iPhone can start sending sound again without a fresh RAOP progress update.
+                // Query only while paused; the real-time audio thread never calls into Kotlin.
+                while (!_playing.value && _audioOnly.value && _connectionCount.value > 0 &&
+                    !_videoPlaybackActive.value && !_mirroringActive.value) {
+                    if (pausedProgress.audioIndicatesResume(audioRenderer.signalFrames(), SystemClock.elapsedRealtime())) {
+                        _setPlaying(true)
+                        break
+                    }
+                    delay(250)
+                }
             }
         }
         lifecycleScope.launch {

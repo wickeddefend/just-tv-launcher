@@ -306,6 +306,13 @@ public:
         }
 
         const size_t got = mRing.read(out, need);
+        // Inspect only actual samples before output gain, never underrun padding or sender silence.
+        for (size_t i = 0; i < got; ++i) {
+            if (out[i] > 8 || out[i] < -8) {
+                mSignalFrames.fetch_add((uint32_t)(got / mChannels), std::memory_order_relaxed);
+                break;
+            }
+        }
         if (got < need) {
             memset(out + got, 0, (need - got) * sizeof(int16_t));
             mPriming = true;
@@ -314,6 +321,9 @@ public:
             mMetrics.countUnderrun();
         }
     }
+
+    // Audio frames from output blocks containing signal; read on the control thread.
+    uint32_t signalFrames() const { return mSignalFrames.load(std::memory_order_relaxed); }
 
     // call after discontinuity or clock shift/resync; producer-side, must not run
     // concurrently with write()
@@ -375,6 +385,7 @@ private:
     DelayTracker mTracker;               // owns cushion policy; read live each read()
     SpscRing mRing;
     TimelineMetrics mMetrics;
+    std::atomic<uint32_t> mSignalFrames{0};
     bool mPriming = true;                // stream start: buffer output to build cushion
     uint32_t mPrimeSilenceFrames = 0;    // consumer-only: silence frames output while priming with partial data
     int64_t mLastTrimBlockNs = 0;        // consumer-only: last trim/underrun time (trim throttle)
