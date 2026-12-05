@@ -1,0 +1,10 @@
+<resources>
+    <string name="settings_section_home">Home screen</string>
+    <string name="settings_section_appearance">Appearance</string>
+    <string name="settings_section_clock">Clock and screensaver</string>
+    <string name="settings_section_airplay">AirPlay</string>
+    <string name="settings_section_system">Startup and system</string>
+    <string name="settings_clock_format">Clock format</string>
+    <string name="settings_reset_title">Reset appearance and startup choice</string>
+    <string name="settings_reset_hint">Restore appearance from the current theme and clear the chosen startup app. AirPlay and screensaver settings stay as they are.</string>
+</resources>
