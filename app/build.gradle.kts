@@ -112,6 +112,7 @@ tasks.configureEach {
 }
 
 dependencies {
+    testImplementation("junit:junit:4.13.2")
     implementation(project(":home"))
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.activity.compose)
