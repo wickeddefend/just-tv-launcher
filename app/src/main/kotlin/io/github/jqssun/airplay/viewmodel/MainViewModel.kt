@@ -2,10 +2,8 @@ package io.github.jqssun.airplay.viewmodel
 
 import android.app.Application
 import android.content.Context
-import android.content.Intent
 import android.os.SystemClock
 import android.view.Surface
-import androidx.core.content.FileProvider
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
@@ -25,14 +23,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-import java.io.File
 import kotlin.math.abs
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import javax.inject.Inject
-
-enum class LocalNetworkAccess { GRANTED, ASK, SETTINGS }
 
 data class AudioDebug(
     val backlogMs: Int,
@@ -79,7 +71,6 @@ data class DebugInfo(
 class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app) {
 
     private val prefs = app.getSharedPreferences(Prefs.NAME, Context.MODE_PRIVATE)
-    private val logFile = File(app.filesDir, "airplay_logs.txt")
     private var service: AirPlayService? = null
     val dacpPlayer: Player? get() = service?.dacpPlayer
 
@@ -120,10 +111,6 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
 
     private val _debugInfo = MutableStateFlow(DebugInfo())
     val debugInfo: StateFlow<DebugInfo> = _debugInfo.asStateFlow()
-
-    private val _localNetwork = MutableStateFlow(LocalNetworkAccess.GRANTED)
-    val localNetwork: StateFlow<LocalNetworkAccess> = _localNetwork.asStateFlow()
-    fun setLocalNetwork(v: LocalNetworkAccess) { _localNetwork.value = v }
 
     // audio mode
     private val _audioOnly = MutableStateFlow(false)
@@ -191,72 +178,6 @@ class MainViewModel @Inject constructor(app: Application) : AndroidViewModel(app
     private val _trackInfo = MutableStateFlow(TrackInfo())
     val trackInfo: StateFlow<TrackInfo> = _trackInfo.asStateFlow()
 
-
-    // logs
-    private val _logs = MutableStateFlow<List<String>>(emptyList())
-    val logs: StateFlow<List<String>> = _logs.asStateFlow()
-    private val _logLock = Any()
-    private val _logList = mutableListOf<String>()
-    private val _dateFmt = object : ThreadLocal<SimpleDateFormat>() {
-        override fun initialValue() = SimpleDateFormat("HH:mm:ss.SSS", Locale.US)
-    }
-
-    init {
-        loadPersistedLogs()
-    }
-
-    fun addLog(msg: String) {
-        val line = "${_dateFmt.get()!!.format(Date())} $msg"
-        val snapshot: List<String>
-        synchronized(_logLock) {
-            _logList.add(line)
-            while (_logList.size > 9999) _logList.removeAt(0)
-            persistLogsLocked()
-            snapshot = _logList.toList()
-        }
-        _logs.value = snapshot
-    }
-
-    fun clearLogs() {
-        synchronized(_logLock) {
-            _logList.clear()
-            runCatching { logFile.delete() }
-        }
-        _logs.value = emptyList()
-    }
-
-    fun exportLogs() {
-        val ctx = getApplication<Application>()
-        val file = File(ctx.cacheDir, "airplay_logs.txt")
-        file.writeText(_logList.joinToString("\n"))
-        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fileprovider", file)
-        val intent = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_STREAM, uri)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-        val chooserTitle = ctx.getString(io.github.jqssun.airplay.R.string.export_logs_chooser_title)
-        ctx.startActivity(Intent.createChooser(intent, chooserTitle).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-    }
-
-    private fun loadPersistedLogs() {
-        val snapshot: List<String>
-        synchronized(_logLock) {
-            val restored = runCatching {
-                if (logFile.exists()) logFile.readLines().takeLast(9999) else emptyList()
-            }.getOrDefault(emptyList())
-            _logList.clear()
-            _logList.addAll(restored)
-            snapshot = _logList.toList()
-        }
-        _logs.value = snapshot
-    }
-
-    private fun persistLogsLocked() {
-        runCatching {
-            logFile.writeText(_logList.joinToString("\n"))
-        }
-    }
 
     // service binding
     fun bindService(svc: AirPlayService) {

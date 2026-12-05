@@ -35,7 +35,6 @@ class VideoRenderer(ctx: Context) {
     var keyAllowFrameDrop = true
     var scheduledOutputBufferRelease = true
     var benchmarkLog = false
-    var benchmarkLogCallback: ((String) -> Unit)? = null
     private var _framesThisSec = 0
     private var _bytesThisSec = 0L
     private var _lastStatReset = 0L
@@ -117,7 +116,6 @@ class VideoRenderer(ctx: Context) {
             "dropped=$droppedFrames codec=$codecName " +
             "res=${videoWidth}x${videoHeight}"
         Log.i(BENCH_TAG, msg)
-        benchmarkLogCallback?.invoke(msg)
     }
 
     fun feedFrame(data: ByteArray, ntpTimeNs: Long, isH265: Boolean) {

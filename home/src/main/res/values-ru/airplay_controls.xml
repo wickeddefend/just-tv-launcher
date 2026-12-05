@@ -1,8 +1,8 @@
 <resources>
     <string name="airplay_status_off">AirPlay · Выкл</string>
-    <string name="airplay_menu_enable">Включить AirPlay</string>
-    <string name="airplay_menu_disable">Выключить AirPlay</string>
-    <string name="airplay_menu_settings">Настройки AirPlay</string>
-    <string name="airplay_no_active_cast">Запусти видео или повтор экрана на своём устройстве. Удерживай OK для настроек AirPlay.</string>
-    <string name="airplay_feature_label">AirPlay в лаунчере</string>
+    <string name="airplay_no_active_cast">Запусти видео или повтор экрана на своём устройстве. Удерживай OK, чтобы выключить AirPlay.</string>
+    <string name="airplay_feature_label">Включить AirPlay</string>
+    <string name="airplay_invalid_value">Проверьте формат или допустимый диапазон.</string>
+    <string name="airplay_receiver_off_hint">AirPlay выключен. Удерживай OK, чтобы включить.</string>
+    <string name="airplay_receiver_on">AirPlay включён</string>
 </resources>

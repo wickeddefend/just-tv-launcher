@@ -194,8 +194,6 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
     private var _clientVolSteps = 0
     private val _clientVolTimeout = Runnable { _clientVolDriveEnd() }
 
-    var logCallback: ((String) -> Unit)? = null
-
     @Volatile private var _lastPin: String? = null
     var pinCallback: ((String?) -> Unit)? = null
         set(value) {
@@ -205,11 +203,10 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
 
     private fun log(msg: String) {
         Log.i(TAG, msg)
-        logCallback?.invoke(msg)
     }
 
     override fun onLog(msg: String) {
-        logCallback?.invoke(msg)
+        Log.d(TAG, msg)
     }
 
     inner class LocalBinder : Binder() {
@@ -464,7 +461,6 @@ class AirPlayService : LifecycleService(), RaopCallbackHandler, LogListener {
         videoRenderer.keyAllowFrameDrop = prefs[Prefs.KEY_ALLOW_FRAME_DROP]
         videoRenderer.selector.maxOperatingRate = Prefs.forced(prefs[Prefs.OPERATING_RATE])
         videoRenderer.benchmarkLog = prefs[Prefs.BENCHMARK_LOG]
-        videoRenderer.benchmarkLogCallback = { msg -> logCallback?.invoke(msg) }
         videoRenderer.scheduledOutputBufferRelease = prefs[Prefs.SCHEDULED_OUTPUT_BUFFER_RELEASE]
         NativeBridge.nativeSetH265Enabled(nativeHandle, h265)
         NativeBridge.nativeSetCodecs(nativeHandle, alac, aac)

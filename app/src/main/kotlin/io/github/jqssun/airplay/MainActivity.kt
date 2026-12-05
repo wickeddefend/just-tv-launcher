@@ -24,9 +24,8 @@ import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import com.gathin.tvhome.AirPlayStatus
 import io.github.jqssun.airplay.service.AirPlayService
-import io.github.jqssun.airplay.ui.MainScreen
+import io.github.jqssun.airplay.ui.CastScreen
 import io.github.jqssun.airplay.ui.theme.AirPlayTheme
-import io.github.jqssun.airplay.viewmodel.LocalNetworkAccess
 import io.github.jqssun.airplay.viewmodel.MainViewModel
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.delay
@@ -48,14 +47,12 @@ class MainActivity : ComponentActivity() {
     private val viewModel: MainViewModel by viewModels()
     private var service: AirPlayService? = null
     val isInPip = mutableStateOf(false)
-    private val logCallback: (String) -> Unit = { viewModel.addLog(it) }
     private val pinCallback: (String?) -> Unit = { viewModel.showPin(it) }
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, binder: IBinder?) {
             val svc = (binder as? AirPlayService.LocalBinder)?.service ?: return
             service = svc
-            svc.logCallback = logCallback
             svc.pinCallback = pinCallback
             viewModel.bindService(svc)
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) _refreshForeground()
@@ -69,7 +66,7 @@ class MainActivity : ComponentActivity() {
 
     private val permissions = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { if (it.isNotEmpty()) _syncLocalNetwork(requested = true) }
+    ) { if (it.isNotEmpty()) _autoStart() }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -151,15 +148,13 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             AirPlayTheme {
-                MainScreen(
+                CastScreen(
                     viewModel = viewModel,
                     isInPip = isInPip.value,
-                    playbackOnly = true,
                     onCloseWindow = { finish() },
                     onSurfaceAvailable = { viewModel.onSurfaceAvailable(it) },
                     onSurfaceDestroyed = { viewModel.onSurfaceDestroyed(it) },
-                    onPip = { enterPip() },
-                    onLocalNetwork = ::_requestLocalNetwork
+                    onPip = { enterPip() }
                 )
             }
         }
@@ -192,32 +187,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun _syncLocalNetwork(requested: Boolean = false) {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
-        val p = Manifest.permission.ACCESS_LOCAL_NETWORK
-        val prev = viewModel.localNetwork.value
-        val now = when {
-            hasLocalNetwork() -> LocalNetworkAccess.GRANTED
-            shouldShowRequestPermissionRationale(p) -> LocalNetworkAccess.ASK
-            requested || prev == LocalNetworkAccess.SETTINGS -> LocalNetworkAccess.SETTINGS
-            else -> LocalNetworkAccess.ASK
-        }
-        viewModel.setLocalNetwork(now)
-        if (now == LocalNetworkAccess.GRANTED && prev != LocalNetworkAccess.GRANTED) _autoStart()
-    }
-
-    private fun _requestLocalNetwork() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.CINNAMON_BUN) return
-        if (viewModel.localNetwork.value == LocalNetworkAccess.SETTINGS) {
-            startActivity(appSettingsIntent())
-        } else {
-            permissions.launch(arrayOf(Manifest.permission.ACCESS_LOCAL_NETWORK))
-        }
-    }
-
     override fun onStart() {
         super.onStart()
-        _syncLocalNetwork()
+        _autoStart()
         _refreshForeground()
     }
 
@@ -263,7 +235,6 @@ class MainActivity : ComponentActivity() {
 
     override fun onDestroy() {
         service?.let {
-            if (it.logCallback === logCallback) it.logCallback = null
             if (it.pinCallback === pinCallback) it.pinCallback = null
         }
         unbindService(connection)
