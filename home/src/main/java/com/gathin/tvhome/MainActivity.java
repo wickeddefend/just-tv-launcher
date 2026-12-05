@@ -862,9 +862,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         });
         btnLibraryTop.setVisibility(cfg.libraryButton && cfg.appLibrary ? View.VISIBLE : View.GONE);
         addTopBarApps(cfg.topBarApps, cfg.launchActions);
+        ToolbarButtonStyle toolbarStyle = ToolbarButtonStyle.read(this);
         iconOnlyButtons = cfg.iconOnlyButtons;
+        boolean wifiCompact = toolbarStyle.iconOnly(cfg.iconOnlyButtons);
+        int wifiLabelWidth = toolbarStyle == ToolbarButtonStyle.THEME ? cfg.wifiLabelWidth : 0;
         topMenu = cfg.topMenu;
-        wifiIconOnly = iconOnlyButtons && cfg.wifiLabelWidth <= 0;
+        wifiIconOnly = wifiCompact && wifiLabelWidth <= 0;
         if (cfg.wifiStatusColor) {
             wifiPlainTint = btnWifi.getCompoundDrawableTintList();
             wifiOnlineTint = getColorStateList(R.color.pill_icon_online);
@@ -891,12 +894,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             topButtons.setLayoutParams(tlp);
             topButtons.setGravity(Gravity.CENTER_VERTICAL);
         }
-        if (iconOnlyButtons) {
-            if (cfg.wifiLabelWidth > 0) btnWifi.setMaxWidth(Math.round(cfg.wifiLabelWidth * density));
+        if (wifiCompact) {
+            if (wifiLabelWidth > 0) btnWifi.setMaxWidth(Math.round(wifiLabelWidth * density));
             else makeIconOnly(btnWifi);
-            makeIconOnly((TextView) btnSettings);
         }
-        if (cfg.iconOnlyInputs) makeIconOnly((TextView) btnInputs);
+        if (iconOnlyButtons) makeIconOnly((TextView) btnSettings);
+        if (toolbarStyle.iconOnly(cfg.iconOnlyInputs)) makeIconOnly((TextView) btnInputs);
         iconOnlyVpn = vpnPill && cfg.iconOnlyVpn;
         if (iconOnlyVpn) {
             vpnPlainBackground = btnVpn.getBackground().getConstantState();

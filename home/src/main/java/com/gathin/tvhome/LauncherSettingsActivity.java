@@ -34,6 +34,7 @@ public final class LauncherSettingsActivity extends Activity {
     private final TextView[] dockChoices = new TextView[DOCK_OPACITIES.length];
     private static final String[] CLOCK_FORMATS = {"system", "12", "24"};
     private final TextView[] clockChoices = new TextView[CLOCK_FORMATS.length];
+    private TextView toolbarButtonsChoice;
     private TextView wallpaperChoice;
     private TextView animationsChoice;
     private TextView advancedChoice;
@@ -123,6 +124,8 @@ public final class LauncherSettingsActivity extends Activity {
             reverseRow(dockChoices);
             reverseRow(clockChoices);
         }
+        toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
+        toolbarButtonsChoice.setOnClickListener(v -> showToolbarButtonsPicker());
         wallpaperChoice = findViewById(R.id.wallpaperChoice);
         wallpaperChoice.setOnClickListener(v -> showWallpaperPicker());
         animationsChoice = findViewById(R.id.animationsChoice);
@@ -157,7 +160,8 @@ public final class LauncherSettingsActivity extends Activity {
             if (!hasOnTvChoices()) return;
             choices.edit().remove("columns").remove(Config.ROWS_BELOW_DOCK_KEY).remove("animations")
                     .remove("advanced_effects").remove(Config.WALLPAPER_CHOICE_KEY)
-                    .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY).remove(OpenOnStart.KEY).commit();
+                    .remove(Config.DOCK_OPACITY_KEY).remove(Config.CLOCK_FORMAT_KEY)
+                    .remove(ToolbarButtonStyle.KEY).remove(OpenOnStart.KEY).commit();
             Config current = Config.load(this);
             columns = current.columns;
             rowsBelowDock = current.rowsBelowDock;
@@ -181,6 +185,28 @@ public final class LauncherSettingsActivity extends Activity {
         LinearLayout row = (LinearLayout) views[0].getParent();
         row.removeAllViews();
         for (int i = views.length - 1; i >= 0; i--) row.addView(views[i]);
+    }
+
+    private void showToolbarButtonsPicker() {
+        ToolbarButtonStyle current = ToolbarButtonStyle.read(this);
+        ToolbarButtonStyle[] options = ToolbarButtonStyle.values();
+        String[] labels = new String[options.length];
+        for (int i = 0; i < options.length; i++) labels[i] = getString(options[i].label);
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.toolbar_buttons_title)
+                .setSingleChoiceItems(labels, current.ordinal(), (dialog, index) -> {
+                    dialog.dismiss();
+                    ToolbarButtonStyle selected = options[index];
+                    if (current == selected) return;
+                    SharedPreferences.Editor editor = choices.edit();
+                    if (selected == ToolbarButtonStyle.THEME) editor.remove(ToolbarButtonStyle.KEY);
+                    else editor.putString(ToolbarButtonStyle.KEY, selected.name());
+                    editor.apply();
+                    changed();
+                    refresh();
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
     }
 
     private void showWallpaperPicker() {
@@ -317,6 +343,8 @@ public final class LauncherSettingsActivity extends Activity {
                         : wallpaperCurrent != null ? wallpaperCurrent
                         : getString(R.string.wallpaper_theme_default)));
         openOnStartChoice.setText(getString(R.string.open_on_start_state, openOnStartLabel()));
+        toolbarButtonsChoice.setText(getString(R.string.toolbar_buttons_state,
+                getString(ToolbarButtonStyle.read(this).label)));
         followThemeChoice.setSelected(!hasOnTvChoices());
     }
 
@@ -324,7 +352,8 @@ public final class LauncherSettingsActivity extends Activity {
         return choices.contains("columns") || choices.contains(Config.ROWS_BELOW_DOCK_KEY)
                 || choices.contains("animations") || choices.contains("advanced_effects")
                 || choices.contains(Config.WALLPAPER_CHOICE_KEY) || choices.contains(Config.DOCK_OPACITY_KEY)
-                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY);
+                || choices.contains(Config.CLOCK_FORMAT_KEY) || choices.contains(OpenOnStart.KEY)
+                || choices.contains(ToolbarButtonStyle.KEY);
     }
 
     private void open(Intent intent) {
