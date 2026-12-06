@@ -2,63 +2,67 @@ precision mediump float;
 varying mediump vec2 vUv;
 uniform float uPhase;
 
-// Project the curtain from a shared vanishing point toward one side of the camera.
-vec3 curtain(vec2 p, float side, float pitch, float height, float phase,
-             vec3 rimColor, vec3 crownColor) {
-    float along = (p.x - 0.72) * side;
-    float depth = clamp(along + 0.035, 0.0, 0.82);
-    float scale = 0.012 + depth * 0.095 + depth * depth * 0.26;
-    float path = depth / (0.32 + depth);
-    float bend = sin(15.0 * path + phase) + 0.38 * sin(31.0 * path - phase * 2.0);
-    float hemY = height + pitch * depth + scale * 0.65 * bend;
-    float offset = (p.y - hemY) / scale;
-    float foldPhase = 82.0 * path + 3.2 * sin(11.0 * path + phase) - phase;
-    float fold = 0.5 + 0.5 * sin(foldPhase);
-    float thread = 0.5 + 0.5 * sin(foldPhase * 3.0 - 0.8 * sin(17.0 * path));
-    float texture = 0.25 + 0.67 * fold * fold + 0.14 * thread;
+float hash(vec2 p) {
+    return fract(sin(dot(mod(p, 43.0), vec2(12.9898, 7.233))) * 95.37);
+}
 
-    float positive = max(0.0, offset);
-    float lineWidth = max(0.20, min(1.0, scale * 62.0));
-    float hem = exp2(-abs(offset) * (15.0 * lineWidth));
-    float glow = exp2(-abs(offset) * 3.2);
-    float rays = exp2(-positive * 1.13) * smoothstep(-0.02, 0.23, offset);
-    vec3 silk = mix(rimColor, crownColor, smoothstep(0.04, 1.5, positive));
-    float distanceFade = smoothstep(-0.04, 0.13, along) * mix(0.33, 1.0, path);
-    return distanceFade * (rimColor * (0.98 * hem * texture + 0.20 * glow)
-                           + silk * rays * (0.18 + 0.53 * texture));
+// Projected curtain columns widen overhead; the lower end fades into the horizon haze.
+vec3 curtain(vec2 p, float origin, float sweep, float bend, float phase, float strength) {
+    float z = clamp((p.y - 0.19) * 1.24, 0.0, 1.0);
+    float width = 0.011 + 0.067 * z * z + 0.019 * z;
+    float fold = sin(p.y * 10.0 + phase) + 0.16 * sin(p.y * 21.0 - 2.0 * phase);
+    float path = origin + sweep * z * z + bend * z * (1.0 - z) + width * 0.45 * fold;
+    float across = (p.x - path) / width;
+    float core = exp2(-2.2 * across * across);
+    float halo = exp2(-0.88 * abs(across));
+    float ray = 0.5 + 0.5 * sin(19.0 * across + 2.7 * sin(p.y * 13.0 + phase)
+                                     + 1.4 * sin(7.5 * across - phase));
+    float drift = 0.75 + 0.24 * sin(p.y * 12.0 - phase + 1.0 * across);
+    float taper = smoothstep(0.20, 0.59, p.y) * strength;
+    vec3 emerald = mix(vec3(0.22, 0.97, 0.47), vec3(0.12, 0.91, 0.62), z);
+    vec3 veil = vec3(0.048, 0.47, 0.36);
+    return taper * drift * (emerald * core * (0.61 + 0.075 * ray) + veil * halo * 0.81);
 }
 
 void main() {
     vec2 p = vUv;
     float x = p.x;
-    float horizon = exp2(-abs(p.y - 0.17) * 7.0);
-    vec3 sky = vec3(0.004, 0.009, 0.024) + vec3(0.016, 0.032, 0.069) * horizon;
-    vec2 grid = p * vec2(108.0, 61.0);
-    vec2 cell = floor(grid);
-    float seed = fract(sin(dot(mod(cell, 47.0), vec2(12.9898, 7.233))) * 95.37);
-    vec2 dotOffset = fract(grid) - vec2(0.18 + 0.63 * seed, 0.21 + 0.57 * fract(seed * 13.7));
-    float star = (1.0 - smoothstep(0.015, 0.21, length(dotOffset))) * step(0.955, seed);
-    sky += star * vec3(0.30, 0.40, 0.55) * smoothstep(0.17, 0.61, p.y);
+    float haze = exp2(-4.3 * abs(p.y - 0.23));
+    vec3 sky = vec3(0.012, 0.033, 0.075) + vec3(0.010, 0.047, 0.065) * haze;
+    vec2 starGrid = p * vec2(191.0, 108.0);
+    float seed = hash(floor(starGrid));
+    vec2 point = fract(starGrid) - vec2(0.2 + 0.58 * seed, 0.18 + 0.61 * fract(seed * 13.7));
+    float star = (1.0 - smoothstep(0.025, 0.22, length(point))) * step(0.912, seed);
+    sky += star * vec3(0.45, 0.57, 0.69) * smoothstep(0.32, 0.73, p.y);
 
-    vec3 farCurtain = curtain(p, -1.0, 0.43, 0.246, -uPhase + 2.8,
-                             vec3(0.48, 0.18, 0.98), vec3(0.98, 0.24, 0.52));
-    vec3 bentCurtain = curtain(p, 1.0, 1.35, 0.27, uPhase + 1.4,
-                              vec3(0.09, 0.71, 0.91), vec3(0.53, 0.24, 0.96));
-    vec3 overhead = curtain(p, -1.0, 1.23, 0.32, uPhase,
-                            vec3(0.16, 0.98, 0.57), vec3(0.09, 0.52, 0.95));
-    vec3 reflected = curtain(p, -1.0, 0.80, 0.27, -uPhase + 0.2,
-                             vec3(0.13, 0.63, 0.92), vec3(0.63, 0.22, 0.92));
-    vec2 clockOffset = p - vec2(0.50, 0.45);
-    float clockShade = 1.0 - 0.22 * exp2(-15.0 * dot(clockOffset, clockOffset));
-    sky += (farCurtain * 0.67 + bentCurtain * 0.73 + overhead + reflected * 0.64) * clockShade;
-    sky += vec3(0.017, 0.041, 0.061) * exp2(-17.0 * distance(p, vec2(0.72, 0.23)));
+    sky += curtain(p, 0.38, -0.22, -0.28,  uPhase, 1.00);
+    sky += curtain(p, 0.45,  0.13, -0.05, -uPhase + 2.7, 0.92);
+    sky += curtain(p, 0.58,  0.24,  0.41,  uPhase + 4.0, 0.69);
+    float horizonGlow = exp2(-8.0 * abs(x - 0.53))
+                      * exp2(-12.0 * abs(p.y - 0.29));
+    sky += vec3(0.26, 0.43, 0.10) * horizonGlow;
 
-    // Two silhouettes anchor the perspective without bringing detail behind the clock.
-    float distant = 0.126 + 0.025 * sin(13.0 * x + 1.7)
-        + 0.021 * abs(sin(29.0 * x)) + 0.011 * abs(sin(73.0 * x + 0.6));
-    float foreground = 0.065 + 0.066 * exp2(-5.3 * x) + 0.018 * sin(9.0 * x + 0.5)
-        + 0.018 * abs(sin(25.0 * x + 1.2)) + 0.008 * abs(sin(88.0 * x));
-    sky = mix(vec3(0.010, 0.020, 0.039), sky, smoothstep(distant - 0.002, distant + 0.003, p.y));
-    sky = mix(vec3(0.004, 0.007, 0.014), sky, smoothstep(foreground - 0.002, foreground + 0.003, p.y));
-    gl_FragColor = vec4(sky, 1.0);
+    // Low clouds cut in front of the green haze, but never cover the overhead beams.
+    float clouds = 0.255 + 0.082 * sin(8.6 * x + 0.6)
+                 + 0.030 * sin(27.5 * x + uPhase) + 0.012 * sin(62.0 * x);
+    float cloudBand = exp2(-abs(p.y - clouds) * 13.0);
+    sky = mix(sky, vec3(0.014, 0.053, 0.062),
+              cloudBand * 0.56 * (1.0 - 0.74 * horizonGlow));
+
+    float shore = 0.14 + 0.098 * (1.0 - smoothstep(0.03, 0.69, x))
+                + 0.019 * abs(sin(23.0 * x)) + 0.005 * sin(87.0 * x);
+    float waterline = 0.15;
+    float ripples = sin(458.0 * p.y + 3.5 * sin(21.0 * x + uPhase)
+                        + 1.6 * sin(78.0 * p.y - uPhase));
+    float reflected = exp2(-6.0 * abs(x - 0.59 + ripples * 0.017))
+                    * (0.20 + 0.55 * clamp(p.y / waterline, 0.0, 1.0));
+    vec3 water = vec3(0.009, 0.028, 0.045)
+               + vec3(0.052, 0.17, 0.15) * reflected * (0.74 + 0.26 * ripples);
+    float landEdge = 0.39 + 0.40 * clamp(p.y / waterline, 0.0, 1.0) - 0.18 * p.y;
+    float terrain = 0.64 + 0.36 * sin(37.0 * x + 13.0 * p.y) * sin(71.0 * x - 28.0 * p.y);
+    vec3 land = vec3(0.014, 0.061, 0.072) * terrain;
+    vec3 ground = mix(water, land, 1.0 - smoothstep(landEdge - 0.007, landEdge + 0.008, x));
+    float profile = mix(max(shore, waterline), waterline, smoothstep(0.56, 0.71, x));
+    vec3 color = mix(ground, sky, smoothstep(profile - 0.003, profile + 0.005, p.y));
+    gl_FragColor = vec4(color, 1.0);
 }
