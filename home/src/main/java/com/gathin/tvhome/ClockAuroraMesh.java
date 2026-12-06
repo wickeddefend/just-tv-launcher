@@ -28,7 +28,7 @@ final class ClockAuroraMesh {
                 if (curtain == 1) x += 0.085 + 0.026 * Math.sin(14.0 * z + 0.9);
                 double baseline = energy(z, phase, curtain);
                 double fade = smooth(0.0, 0.065, u) * (1.0 - smooth(0.70, 1.0, u));
-                double lift = 0.120 + 0.054 * smooth(0.45, 0.9, baseline);
+                double lift = 0.240 + 0.108 * smooth(0.45, 0.9, baseline);
                 double lower = BASE_RADIUS + 0.0014 * Math.sin(17.0 * z + phase);
                 float brightness = (float) (baseline * fade * (curtain == 0 ? 1.0 : 0.70));
                 project(target, x, z, lower, 0.0f, brightness, curtain);
