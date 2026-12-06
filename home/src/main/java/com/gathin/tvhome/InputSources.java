@@ -7,6 +7,12 @@ final class InputSources {
     private InputSources() {
     }
 
+    /** MiTV-MSSP1 needs the stock channel collection to leave HDMI, regardless of the theme. */
+    static boolean usesStockChannelUri(String model, String device, String liveTvPackage) {
+        return "MiTV-MSSP1".equals(model) && "nino".equals(device)
+                && "com.mediatek.wwtv.tvcenter".equals(liveTvPackage);
+    }
+
     /** Returns the mapped source, -1 for a hidden input, or null when the input is not mapped. */
     static Integer mapped(List<String> mappings, String inputId) {
         if (inputId == null || mappings == null) return null;
