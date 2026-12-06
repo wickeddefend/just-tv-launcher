@@ -4,7 +4,7 @@ import android.content.Context;
 import android.service.dreams.DreamService;
 import android.view.View;
 
-/** Non-interactive system screensaver: a clock and the app's AirPlay receiver on black. */
+/** Non-interactive system screensaver: a clock and the app's AirPlay receiver. */
 public final class ClockDream extends DreamService {
     private View root;
     private ClockScene scene;
