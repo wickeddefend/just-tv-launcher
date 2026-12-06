@@ -12,7 +12,7 @@ permissions:
 
 concurrency:
   group: apk-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   build:
@@ -22,7 +22,8 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           submodules: recursive
-          fetch-depth: 0
+          # Only tagged builds need history for the release ancestry check.
+          fetch-depth: ${{ github.ref_type == 'tag' && '0' || '1' }}
           persist-credentials: false
 
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
@@ -34,29 +35,38 @@ jobs:
       - name: Install native build tools
         shell: bash
         run: |
-          sudo apt-get update
-          sudo apt-get install -y --no-install-recommends build-essential patch perl pkg-config
+          for tool in gcc g++ make patch perl pkg-config; do
+            if ! command -v "$tool" >/dev/null; then
+              sudo apt-get update
+              sudo apt-get install -y --no-install-recommends build-essential patch perl pkg-config
+              break
+            fi
+          done
       - name: Install Android SDK packages
         shell: bash
         run: |
           sdkmanager="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          { yes || true; } | "$sdkmanager" --licenses > /dev/null
-          "$sdkmanager" --install 'platforms;android-37.0' 'build-tools;36.0.0' 'ndk;27.0.12077973' 'cmake;3.22.1'
+          packages=()
+          [[ -f "$ANDROID_HOME/platforms/android-37.0/android.jar" ]] || packages+=('platforms;android-37.0')
+          [[ -x "$ANDROID_HOME/build-tools/36.0.0/apksigner" ]] || packages+=('build-tools;36.0.0')
+          [[ -f "$ANDROID_HOME/ndk/27.0.12077973/build/cmake/android.toolchain.cmake" ]] || packages+=('ndk;27.0.12077973')
+          [[ -x "$ANDROID_HOME/cmake/3.22.1/bin/cmake" ]] || packages+=('cmake;3.22.1')
+          if (( ${#packages[@]} )); then
+            { yes || true; } | "$sdkmanager" --licenses > /dev/null
+            "$sdkmanager" --install "${packages[@]}"
+          fi
 
-      - name: Run unit tests
-        run: ./gradlew --no-daemon :home:testDebugUnitTest :app:testDebugUnitTest
-
-      - name: Build and verify debug APK
+      - name: Run unit tests, build and verify debug APK
         if: github.ref_type != 'tag'
         shell: bash
         run: |
-          ./gradlew --no-daemon :app:assembleDebug
+          ./gradlew --no-daemon :home:testDebugUnitTest :app:testDebugUnitTest :app:assembleDebug
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/just-tv-launcher-androidtv-armv7-debug.apk
           "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify dist/*.apk
           (cd dist && sha256sum just-tv-launcher-* > SHA256SUMS.txt)
 
-      - name: Build unsigned tagged APK and package source
+      - name: Run unit tests, build unsigned tagged APK and package source
         if: github.ref_type == 'tag'
         shell: bash
         run: |
@@ -64,7 +74,7 @@ jobs:
             echo "::error::Release tags must point to a commit on main."
             exit 1
           }
-          ./gradlew --no-daemon :app:assembleRelease
+          ./gradlew --no-daemon :home:testDebugUnitTest :app:testDebugUnitTest :app:assembleRelease
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release-unsigned.apk dist/unsigned.apk
           bash tools/package-release-source.sh dist/just-tv-launcher-source.tar.gz

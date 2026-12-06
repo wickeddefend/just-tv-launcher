@@ -3,6 +3,7 @@ package com.gathin.tvhome;
 import android.os.Handler;
 import android.os.Looper;
 import android.view.View;
+import android.view.ViewGroup;
 
 import java.util.Random;
 
@@ -14,6 +15,7 @@ final class ClockScene {
     private final View content;
     private final View musicCard;
     private final ClockRefresh clockRefresh;
+    private ClockAuroraView aurora;
     private boolean running;
     private float anchorX = 0.5f;
     private float anchorY = 0.5f;
@@ -39,6 +41,13 @@ final class ClockScene {
     void start() {
         if (running) return;
         running = true;
+        if (ClockScreensaverSettings.showAurora(content.getContext())) {
+            ViewGroup background = (ViewGroup) content.getParent();
+            aurora = new ClockAuroraView(content.getContext());
+            background.addView(aurora, 0, new ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            aurora.start();
+        }
         if (ClockScreensaverSettings.showNowPlaying(musicCard.getContext())) {
             AirPlayMusic.bind(musicCard, null);
         } else {
@@ -54,6 +63,11 @@ final class ClockScene {
     void stop() {
         if (!running) return;
         running = false;
+        if (aurora != null) {
+            aurora.stop();
+            ((ViewGroup) aurora.getParent()).removeView(aurora);
+            aurora = null;
+        }
         AirPlayMusic.unbind(musicCard);
         handler.removeCallbacks(tick);
         clockRefresh.stop();

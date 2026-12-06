@@ -13,6 +13,7 @@ import android.widget.Toast;
 /** Options for both launcher's clock screens; the system still owns dream selection. */
 final class ClockScreensaverSettings {
     private static final String PREFERENCES = "clock_screensaver";
+    private static final String SHOW_AURORA = "show_aurora";
     private static final String SHOW_NOW_PLAYING = "show_now_playing";
 
     private ClockScreensaverSettings() {}
@@ -21,7 +22,15 @@ final class ClockScreensaverSettings {
         return preferences(context).getBoolean(SHOW_NOW_PLAYING, true);
     }
 
-    static void bind(Activity activity, TextView systemChoice, Switch nowPlayingChoice) {
+    static boolean showAurora(Context context) {
+        // Show the new background on the first launch, but retain an explicit opt-out.
+        return preferences(context).getBoolean(SHOW_AURORA, true);
+    }
+
+    static void bind(Activity activity, TextView systemChoice, Switch nowPlayingChoice, Switch auroraChoice) {
+        auroraChoice.setChecked(showAurora(activity));
+        auroraChoice.setOnCheckedChangeListener((view, show) ->
+                preferences(activity).edit().putBoolean(SHOW_AURORA, show).apply());
         systemChoice.setText(R.string.clock_saver_system_settings);
         systemChoice.setOnClickListener(v -> openSystemSettings(activity));
         nowPlayingChoice.setChecked(showNowPlaying(activity));
