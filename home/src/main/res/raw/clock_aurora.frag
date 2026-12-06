@@ -26,11 +26,21 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     float drift = 0.5 + 0.5 * sin(29.0 * path + 1.4 * shimmer + phase - 0.62 * rise);
     float fold = 0.5 + 0.5 * sin(61.0 * path + 1.3 * shimmer - phase + 0.82 * rise);
     float detail = mix(fold, 0.5, smoothstep(0.78, 3.2, rise));
-    // Keep most of the curtain lit at mid-level, with narrow bright and dim accents.
-    float flash = smoothstep(0.82, 0.995, drift);
-    float lull = 1.0 - smoothstep(0.018, 0.17, drift);
-    float level = 0.65 + 0.35 * flash - 0.38 * lull;
-    float brightness = level * (0.73 + 0.27 * detail);
+    // A slowly drifting mid-range with sparse asymmetric pulses. Each event
+    // returns to zero before the next cell; its random seed can change without a seam.
+    float pulseCoord = 21.0 * path + 0.38 * sin(phase + 2.0 * path) - 0.33 * rise;
+    float cell = floor(pulseCoord);
+    float t = fract(pulseCoord);
+    float seed = hash(vec2(cell + 17.0 * direction, 7.0 + pitch * 8.0));
+    float onset = 0.09 + 0.30 * fract(seed * 11.7);
+    float flash = step(0.55, seed) * smoothstep(onset, onset + 0.14, t)
+                * (1.0 - smoothstep(onset + 0.14, onset + 0.56, t));
+    float lull = (1.0 - step(0.27, seed)) * smoothstep(onset, onset + 0.055, t)
+               * (1.0 - smoothstep(onset + 0.10, onset + 0.39, t));
+    float mid = 0.64 + 0.06 * sin(9.0 * path + phase + 0.43 * rise)
+              + 0.035 * sin(19.0 * path - phase);
+    float level = mid + 0.35 * flash - 0.40 * lull;
+    float brightness = level * (0.78 + 0.22 * detail);
     float hem = exp2(-abs(y) * 11.0);
     float halo = exp2(-abs(y) * 3.3);
     float aboveHem = smoothstep(-0.02, 0.17, y);
