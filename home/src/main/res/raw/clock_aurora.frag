@@ -13,10 +13,19 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     float x = p.x;
     float along = (x - center) * direction;
     float depth = clamp(along + 0.075, 0.0, 0.9);
-    float span = 0.030 + 0.168 * depth + 0.12 * depth * depth;
     float path = depth / (0.32 + depth);
-    float bend = sin(17.0 * path + phase) + 0.30 * sin(33.0 * path - 2.0 * phase);
-    float edgeY = 0.26 + pitch * depth + 0.45 * depth * depth + span * 0.62 * bend;
+
+    // Low-cost spherical-shell approximation: the shell drops below the local
+    // tangent plane as distance increases. Altitude barely changes; the big
+    // sweep on screen comes from different distances and perspective.
+    float depthFold = sin(15.0 * path + phase) + 0.28 * sin(31.0 * path - 2.0 * phase);
+    float inverseDistance = (1.0 + pitch * 5.3 * depth + 7.6 * depth * depth)
+                          * (1.0 + 0.065 * depthFold);
+    float distance = 1.0 / inverseDistance;
+    float altitude = 0.111 + 0.0032 * sin(6.7 * path + phase);
+    float shellDrop = 0.021 * distance * distance;
+    float edgeY = 0.164 + (altitude - shellDrop) * inverseDistance;
+    float span = 0.018 + 0.029 * inverseDistance;
     float y = (p.y - edgeY) / span;
 
     // Continuous waves of emission: no discrete rays or discontinuous gaps.
@@ -42,7 +51,7 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     float level = mid + 0.35 * flash - 0.40 * lull;
     float brightness = level * (0.78 + 0.22 * detail);
     float hem = exp2(-abs(y) * 11.0);
-    float halo = exp2(-abs(y) * 3.3);
+    float halo = exp2(-abs(y) * (y < 0.0 ? 6.0 : 3.3));
     float aboveHem = smoothstep(-0.02, 0.17, y);
     float veil = exp2(-1.22 * rise) * aboveHem;
     float height = 1.75 + 2.15 * drift;
