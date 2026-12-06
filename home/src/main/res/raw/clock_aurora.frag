@@ -21,7 +21,7 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
 
     // Continuous waves of emission: no discrete rays or discontinuous gaps.
     // The finer folds blur with altitude while wider patches drift along the curtain.
-    float rise = max(0.0, y);
+    float rise = max(0.0, y) * 0.5; // Double the curtain height without moving its hem.
     float shimmer = sin(17.0 * path - 2.0 * phase + 1.6 * rise);
     float drift = 0.5 + 0.5 * sin(29.0 * path + 1.4 * shimmer + phase - 0.62 * rise);
     float fold = 0.5 + 0.5 * sin(61.0 * path + 1.3 * shimmer - phase + 0.82 * rise);
@@ -33,10 +33,10 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     float veil = exp2(-1.22 * rise) * aboveHem;
     float height = 1.75 + 2.15 * drift;
     float emission = brightness * aboveHem * exp2(-0.65 * rise)
-                   * (1.0 - smoothstep(0.22, height, y));
+                   * (1.0 - smoothstep(0.22, height, rise));
     vec3 base = tint;
     vec3 crown = mix(vec3(0.12, 0.53, 0.73), vec3(0.31, 0.28, 0.63), drift);
-    vec3 spectrum = mix(base, crown, smoothstep(0.25, 2.6, y));
+    vec3 spectrum = mix(base, crown, smoothstep(0.25, 2.6, rise));
     float fade = strength * smoothstep(-0.048, 0.18, along) * (0.48 + 0.52 * path);
     return fade * (base * ((0.38 + 0.21 * drift) * hem + 0.17 * halo)
                    + spectrum * (0.19 * veil + 1.31 * emission));
