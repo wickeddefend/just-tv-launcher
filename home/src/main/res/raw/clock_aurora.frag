@@ -47,24 +47,24 @@ vec3 overheadAurora(vec3 ray) {
     float baseDistance = sqrt(rayHeightSquared + floorRadius * floorRadius - 1.0) - ray.y;
     vec2 foot = baseDistance * ray.xz;
     float baseLight = emission(foot);
-    for (int i = 0; i < 8; ++i) {
-        float layer = (float(i) + 0.5) * 0.125;
+    for (int i = 0; i < 10; ++i) {
+        float layer = (float(i) + 0.5) * 0.1;
         float radius = floorRadius + layer * 0.065;
         float t = sqrt(rayHeightSquared + radius * radius - 1.0) - ray.y;
         vec2 point = t * ray.xz;
         vec2 delta = traceOnShell(point);
-        float width = 0.012 + layer * 0.008 + 0.068 * t;
+        float width = 0.017 + layer * 0.009 + 0.095 * t;
         vec2 crossSection = delta / width;
         vec2 glow = exp2(-crossSection * crossSection * 1.75);
         float z = point.y;
         float mask = smoothstep(-0.15, -0.02, z) * (1.0 - smoothstep(0.23, 0.50, t));
         float folds = 0.91 + 0.09 * sin(146.0 * foot.y + 38.0 * foot.x + uPhase);
-        float attenuation = (1.0 - layer) * (1.0 - 0.42 * layer) * mask * folds * baseLight;
+        float attenuation = (1.0 - layer) * (1.0 - 0.56 * layer) * mask * folds * baseLight;
         vec3 green = mix(vec3(0.13, 0.94, 0.47), vec3(0.12, 0.52, 0.66), layer);
         vec3 cyan = mix(vec3(0.10, 0.80, 0.60), vec3(0.25, 0.27, 0.65), layer);
         light += (green * glow.x + cyan * 0.65 * glow.y) * attenuation;
     }
-    return 1.0 - exp2(-light * 0.94);
+    return 1.0 - exp2(-light * 0.69);
 }
 
 void main() {
