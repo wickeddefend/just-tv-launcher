@@ -1,0 +1,132 @@
+diff --git a/lib/airplay_video.c b/lib/airplay_video.c
+index 6f0d797..ecfb288 100644
+--- a/lib/airplay_video.c
++++ b/lib/airplay_video.c
+@@ -790 +790 @@ int create_media_uri_table(const char *url_prefix, const char *master_playlist_d
+-        end += sizeof("m3u8");
++        end += strlen("m3u8");
+@@ -809,2 +809,2 @@ int create_media_uri_table(const char *url_prefix, const char *master_playlist_d
+-        end += sizeof("m3u8");
+-        size_t len = end - ptr - 1;
++        end += strlen("m3u8");
++        size_t len = end - ptr;
+@@ -831,19 +831,4 @@ char *adjust_master_playlist (char *fcup_response_data, int fcup_response_datale
+-    size_t uri_prefix_len = strlen(uri_prefix);
+-    size_t uri_local_prefix_len = strlen(uri_local_prefix);
+-    int counter = 0;
+-    char *ptr = strstr(fcup_response_data, uri_prefix);
+-    while (ptr != NULL) {
+-        counter++;
+-        ptr++;
+-        ptr = strstr(ptr, uri_prefix);
+-    }
+-
+-    size_t len = uri_local_prefix_len - uri_prefix_len;
+-    len *= counter;
+-    len += fcup_response_datalen;
+-    int byte_count = 0;
+-    int new_len = (int) len;
+-    char *new_master = (char *) malloc(new_len + 1);
+-    if (!new_master) {
+-        printf("Memory allocation failure (new_master)\n");
+-        exit(1);
++    if (!fcup_response_data || fcup_response_datalen < 0 ||
++        strlen(fcup_response_data) != (size_t) fcup_response_datalen ||
++        !uri_prefix || !*uri_prefix || !uri_local_prefix || !*uri_local_prefix) {
++        return NULL;
+@@ -851,22 +836,32 @@ char *adjust_master_playlist (char *fcup_response_data, int fcup_response_datale
+-    new_master[new_len] = '\0';
+-    char *first = fcup_response_data;
+-    char *new = new_master;
+-    char *last = strstr(first, uri_prefix);
+-    counter  = 0;
+-    while (last != NULL) {
+-        counter++;
+-        len = last - first;
+-        memcpy(new, first, len);
+-        byte_count += len;
+-        first = last + uri_prefix_len;
+-        new += len;
+-        memcpy(new, uri_local_prefix, uri_local_prefix_len);
+-        byte_count += uri_local_prefix_len;
+-        new += uri_local_prefix_len;
+-        last = strstr(last + uri_prefix_len, uri_prefix);
+-        if (last  == NULL) {
+-            len = fcup_response_data  + fcup_response_datalen  - first;
+-            memcpy(new, first, len);
+-            byte_count += len;
+-            break;
+-        }
++
++    const size_t prefix_len = strlen(uri_prefix);
++    const size_t local_len = strlen(uri_local_prefix);
++    size_t replacements = 0;
++    const char *match;
++    const char *cursor = fcup_response_data;
++    while ((match = strstr(cursor, uri_prefix)) != NULL) {
++        replacements++;
++        cursor = match + prefix_len;
++    }
++    if (!replacements) {
++        return NULL;
++    }
++
++    const size_t unchanged_len = (size_t) fcup_response_datalen - replacements * prefix_len;
++    if (replacements > ((size_t) -1 - 1 - unchanged_len) / local_len) {
++        return NULL;
++    }
++    char *result = malloc(unchanged_len + replacements * local_len + 1);
++    if (!result) {
++        return NULL;
++    }
++
++    cursor = fcup_response_data;
++    char *out = result;
++    while ((match = strstr(cursor, uri_prefix)) != NULL) {
++        const size_t chunk_len = (size_t) (match - cursor);
++        memcpy(out, cursor, chunk_len);
++        out += chunk_len;
++        memcpy(out, uri_local_prefix, local_len);
++        out += local_len;
++        cursor = match + prefix_len;
+@@ -874,2 +869,2 @@ char *adjust_master_playlist (char *fcup_response_data, int fcup_response_datale
+-    assert(byte_count == new_len); 
+-    return new_master;
++    memcpy(out, cursor, strlen(cursor) + 1);
++    return result;
+diff --git a/lib/http_handlers.h b/lib/http_handlers.h
+index 586f61e..afacab5 100644
+--- a/lib/http_handlers.h
++++ b/lib/http_handlers.h
+@@ -182,2 +181,0 @@ http_handler_set_property(raop_conn_t *conn,
+-    airplay_video_t *airplay_video = (airplay_video_t *) hls_get_current_video(raop);
+-    assert(airplay_video);
+@@ -184,0 +183,5 @@ http_handler_set_property(raop_conn_t *conn,
++        airplay_video_t *airplay_video = (airplay_video_t *) hls_get_current_video(raop);
++        if (!airplay_video) {
++            logger_log(raop->logger, LOGGER_DEBUG, "Ignoring media selection without an active HLS session");
++            goto post_error;
++        }
+@@ -665,0 +669,4 @@ http_handler_action(raop_conn_t *conn, http_request_t *request, http_response_t
++            if (!playlist) {
++                plist_mem_free(fcup_response_url);
++                goto post_action_error;
++            }
+@@ -667,2 +674,11 @@ http_handler_action(raop_conn_t *conn, http_request_t *request, http_response_t
+-            create_media_uri_table(uri_prefix, playlist, playlist_len, &uri_list, &num_uri);	
+-            char *new_master = adjust_master_playlist (playlist, playlist_len,  uri_prefix, uri_local_prefix);
++            char *new_master = adjust_master_playlist(playlist, playlist_len, uri_prefix, uri_local_prefix);
++            if (!new_master ||
++                create_media_uri_table(uri_prefix, playlist, playlist_len, &uri_list, &num_uri) != 0 ||
++                num_uri == 0) {
++                logger_log(raop->logger, LOGGER_ERR, "Cannot map HLS master playlist to local streams");
++                free(new_master);
++                free(playlist);
++                free(uri_list);
++                plist_mem_free(fcup_response_url);
++                goto post_action_error;
++            }
+@@ -672,2 +688 @@ http_handler_action(raop_conn_t *conn, http_request_t *request, http_response_t
+-            free (uri_list);
+-            num_uri =  get_num_media_uri(airplay_video);
++            free(uri_list);
