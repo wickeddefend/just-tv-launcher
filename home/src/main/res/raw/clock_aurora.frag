@@ -24,6 +24,30 @@ vec3 curtain(vec2 p, float origin, float sweep, float bend, float phase, float s
     return taper * drift * (emerald * core * (0.61 + 0.075 * ray) + veil * halo * 0.81);
 }
 
+// A second projected sheet: narrow lit folds start at the same hem and
+// dissolve at different heights. The x-coordinate stays coherent up each ray.
+vec3 spectralFolds(vec2 p, float center, float hemY, float width, float height, float phase) {
+    float rise = p.y - hemY;
+    float x = p.x - center - rise * 0.13;
+    float coord = x / width;
+    float hem = 0.047 * sin(coord * 2.4 + phase) + 0.019 * sin(coord * 5.2 - phase);
+    float y = (rise - hem) / height;
+    float band = floor((coord + 1.0) * 14.0);
+    float r = hash(vec2(band, 7.0));
+    float period = fract((coord + 1.0) * 14.0);
+    float stripe = 1.0 - smoothstep(0.03, 0.23 + r * 0.17, abs(period - (0.19 + r * 0.56)));
+    float intensity = (0.10 + 0.90 * r * r) * (0.80 + 0.20 * sin(phase + r * 6.28));
+    float taper = 1.0 - smoothstep(0.015, 0.42 + 0.65 * r, y);
+    float edge = exp2(-13.0 * abs(y));
+    float envelope = (1.0 - smoothstep(0.24, 1.0, abs(coord)));
+    vec3 base = vec3(0.15, 0.80, 0.52);
+    vec3 crown = mix(vec3(0.09, 0.36, 0.65), vec3(0.34, 0.20, 0.61), r);
+    vec3 hue = mix(base, crown, smoothstep(0.06, 0.68, y));
+    return envelope * (hue * stripe * smoothstep(-0.02, 0.07, y) * taper * intensity * 0.30
+                      + base * edge * (0.13 + 0.08 * stripe)
+                      + hue * exp2(-4.8 * abs(y)) * 0.048);
+}
+
 void main() {
     vec2 p = vUv;
     float x = p.x;
@@ -38,6 +62,8 @@ void main() {
     sky += curtain(p, 0.38, -0.22, -0.28,  uPhase, 1.00);
     sky += curtain(p, 0.45,  0.13, -0.05, -uPhase + 2.7, 0.92);
     sky += curtain(p, 0.58,  0.24,  0.41,  uPhase + 4.0, 0.69);
+    sky += spectralFolds(p, 0.333, 0.55, 0.166, 0.28, uPhase);
+    sky += spectralFolds(p, 0.584, 0.40, 0.245, 0.31, -uPhase + 2.3) * 0.77;
     float horizonGlow = exp2(-8.0 * abs(x - 0.53))
                       * exp2(-12.0 * abs(p.y - 0.29));
     sky += vec3(0.26, 0.43, 0.10) * horizonGlow;
