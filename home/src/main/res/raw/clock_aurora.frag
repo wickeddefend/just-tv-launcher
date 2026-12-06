@@ -26,7 +26,11 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     float drift = 0.5 + 0.5 * sin(29.0 * path + 1.4 * shimmer + phase - 0.62 * rise);
     float fold = 0.5 + 0.5 * sin(61.0 * path + 1.3 * shimmer - phase + 0.82 * rise);
     float detail = mix(fold, 0.5, smoothstep(0.78, 3.2, rise));
-    float brightness = (0.28 + 0.72 * drift) * (0.35 + 0.65 * detail);
+    // Keep most of the curtain lit at mid-level, with narrow bright and dim accents.
+    float flash = smoothstep(0.82, 0.995, drift);
+    float lull = 1.0 - smoothstep(0.018, 0.17, drift);
+    float level = 0.65 + 0.35 * flash - 0.38 * lull;
+    float brightness = level * (0.73 + 0.27 * detail);
     float hem = exp2(-abs(y) * 11.0);
     float halo = exp2(-abs(y) * 3.3);
     float aboveHem = smoothstep(-0.02, 0.17, y);
@@ -38,7 +42,7 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     vec3 crown = mix(vec3(0.12, 0.53, 0.73), vec3(0.31, 0.28, 0.63), drift);
     vec3 spectrum = mix(base, crown, smoothstep(0.25, 2.6, rise));
     float fade = strength * smoothstep(-0.048, 0.18, along) * (0.48 + 0.52 * path);
-    return fade * (base * ((0.38 + 0.21 * drift) * hem + 0.17 * halo)
+    return fade * (base * ((0.48 + 0.11 * flash - 0.10 * lull) * hem + 0.17 * halo)
                    + spectrum * (0.19 * veil + 1.31 * emission));
 }
 
