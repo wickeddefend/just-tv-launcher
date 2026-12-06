@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import android.content.Context;
+import android.opengl.EGL14;
 import android.opengl.GLES20;
 import android.opengl.GLSurfaceView;
 import android.os.SystemClock;
@@ -16,7 +17,9 @@ import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Random;
 
+import javax.microedition.khronos.egl.EGL10;
 import javax.microedition.khronos.egl.EGLConfig;
+import javax.microedition.khronos.egl.EGLDisplay;
 import javax.microedition.khronos.opengles.GL10;
 
 /** Low-resolution GLES 2 background. The normal clock UI is composed above it at full resolution. */
@@ -43,12 +46,42 @@ final class ClockAuroraView extends GLSurfaceView {
     ClockAuroraView(Context context) {
         super(context);
         setEGLContextClientVersion(2);
+        setEGLConfigChooser(ClockAuroraView::chooseAuroraConfig);
         // Keep the fill cost bounded even on 4K TVs; the compositor scales the surface.
         getHolder().setFixedSize(640, 360);
         renderer = new Frame(context.getApplicationContext());
         setRenderer(renderer);
         setRenderMode(RENDERMODE_WHEN_DIRTY);
         setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+    }
+
+    private static EGLConfig chooseAuroraConfig(EGL10 egl, EGLDisplay display) {
+        // Multisample only the small aurora surface; some older TV EGL drivers expose no MSAA.
+        EGLConfig config = chooseConfig(egl, display, 8, 8, 8, 2);
+        if (config == null) config = chooseConfig(egl, display, 8, 8, 8, 0);
+        if (config == null) config = chooseConfig(egl, display, 5, 6, 5, 0);
+        if (config == null) throw new IllegalArgumentException("No window config for the aurora renderer");
+        return config;
+    }
+
+    private static EGLConfig chooseConfig(EGL10 egl, EGLDisplay display, int red, int green, int blue,
+                                          int samples) {
+        int[] attributes = {
+                EGL14.EGL_SURFACE_TYPE, EGL14.EGL_WINDOW_BIT,
+                EGL14.EGL_RENDERABLE_TYPE, EGL14.EGL_OPENGL_ES2_BIT,
+                EGL14.EGL_RED_SIZE, red,
+                EGL14.EGL_GREEN_SIZE, green,
+                EGL14.EGL_BLUE_SIZE, blue,
+                EGL14.EGL_SAMPLE_BUFFERS, samples > 0 ? 1 : 0,
+                EGL14.EGL_SAMPLES, samples,
+                EGL14.EGL_NONE
+        };
+        EGLConfig[] configurations = new EGLConfig[1];
+        int[] matching = new int[1];
+        if (!egl.eglChooseConfig(display, attributes, configurations, configurations.length, matching)) {
+            return null;
+        }
+        return matching[0] > 0 ? configurations[0] : null;
     }
 
     void start() {
