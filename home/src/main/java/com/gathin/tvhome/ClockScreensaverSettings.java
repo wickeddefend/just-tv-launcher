@@ -23,7 +23,8 @@ final class ClockScreensaverSettings {
     }
 
     static boolean showAurora(Context context) {
-        return preferences(context).getBoolean(SHOW_AURORA, false);
+        // Show the new background on the first launch, but retain an explicit opt-out.
+        return preferences(context).getBoolean(SHOW_AURORA, true);
     }
 
     static void bind(Activity activity, TextView systemChoice, Switch nowPlayingChoice, Switch auroraChoice) {
