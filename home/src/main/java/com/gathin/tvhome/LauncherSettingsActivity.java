@@ -173,7 +173,7 @@ public final class LauncherSettingsActivity extends Activity {
         displayModeShortcut.setOnCheckedChangeListener((view, enabled) ->
                 DisplayModes.setShowInQuickMenu(this, enabled));
         ClockScreensaverSettings.bind(this, findViewById(R.id.screensaverSystemChoice),
-                findViewById(R.id.screensaverNowPlayingChoice));
+                findViewById(R.id.screensaverNowPlayingChoice), findViewById(R.id.screensaverAuroraChoice));
         toolbarButtonsChoice = findViewById(R.id.toolbarButtonsChoice);
         toolbarButtonsChoice.setOnClickListener(v -> showToolbarButtonsPicker());
         themeChoice = findViewById(R.id.themeLibraryChoice);

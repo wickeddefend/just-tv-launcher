@@ -286,6 +286,12 @@
                             style="@style/SettingsToggle"
                             android:text="@string/clock_saver_now_playing"
                             android:layout_marginTop="9dp" />
+
+                        <Switch
+                            android:id="@+id/screensaverAuroraChoice"
+                            style="@style/SettingsToggle"
+                            android:text="@string/clock_saver_aurora"
+                            android:layout_marginTop="9dp" />
                     </LinearLayout>
                 </LinearLayout>
                 <LinearLayout
