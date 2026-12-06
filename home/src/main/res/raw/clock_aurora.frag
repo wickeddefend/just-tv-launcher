@@ -6,46 +6,39 @@ float hash(vec2 p) {
     return fract(sin(dot(mod(p, 43.0), vec2(12.9898, 7.233))) * 95.37);
 }
 
-// Projected curtain columns widen overhead; the lower end fades into the horizon haze.
-vec3 curtain(vec2 p, float origin, float sweep, float bend, float phase, float strength) {
-    float z = clamp((p.y - 0.19) * 1.24, 0.0, 1.0);
-    float width = 0.011 + 0.067 * z * z + 0.019 * z;
-    float fold = sin(p.y * 10.0 + phase) + 0.16 * sin(p.y * 21.0 - 2.0 * phase);
-    float path = origin + sweep * z * z + bend * z * (1.0 - z) + width * 0.45 * fold;
-    float across = (p.x - path) / width;
-    float core = exp2(-2.2 * across * across);
-    float halo = exp2(-0.88 * abs(across));
-    float ray = 0.5 + 0.5 * sin(19.0 * across + 2.7 * sin(p.y * 13.0 + phase)
-                                     + 1.4 * sin(7.5 * across - phase));
-    float drift = 0.75 + 0.24 * sin(p.y * 12.0 - phase + 1.0 * across);
-    float taper = smoothstep(0.20, 0.59, p.y) * strength;
-    vec3 emerald = mix(vec3(0.22, 0.97, 0.47), vec3(0.12, 0.91, 0.62), z);
-    vec3 veil = vec3(0.048, 0.47, 0.36);
-    return taper * drift * (emerald * core * (0.61 + 0.075 * ray) + veil * halo * 0.81);
-}
+// A curtain has one projected lower edge. Its halo and each upward
+// fold use the same signed elevation above that edge at this x.
+vec3 curtain(vec2 p, float center, float direction, float pitch,
+             float phase, float strength, vec3 tint) {
+    float x = p.x;
+    float along = (x - center) * direction;
+    float depth = clamp(along + 0.075, 0.0, 0.9);
+    float span = 0.030 + 0.168 * depth + 0.12 * depth * depth;
+    float path = depth / (0.32 + depth);
+    float bend = sin(17.0 * path + phase) + 0.30 * sin(33.0 * path - 2.0 * phase);
+    float edgeY = 0.26 + pitch * depth + 0.45 * depth * depth + span * 0.62 * bend;
+    float y = (p.y - edgeY) / span;
 
-// A second projected sheet: narrow lit folds start at the same hem and
-// dissolve at different heights. The x-coordinate stays coherent up each ray.
-vec3 spectralFolds(vec2 p, float center, float hemY, float width, float height, float phase) {
-    float rise = p.y - hemY;
-    float x = p.x - center - rise * 0.13;
-    float coord = x / width;
-    float hem = 0.047 * sin(coord * 2.4 + phase) + 0.019 * sin(coord * 5.2 - phase);
-    float y = (rise - hem) / height;
-    float band = floor((coord + 1.0) * 14.0);
-    float r = hash(vec2(band, 7.0));
-    float period = fract((coord + 1.0) * 14.0);
-    float stripe = 1.0 - smoothstep(0.03, 0.23 + r * 0.17, abs(period - (0.19 + r * 0.56)));
-    float intensity = (0.10 + 0.90 * r * r) * (0.80 + 0.20 * sin(phase + r * 6.28));
-    float taper = 1.0 - smoothstep(0.015, 0.42 + 0.65 * r, y);
-    float edge = exp2(-13.0 * abs(y));
-    float envelope = (1.0 - smoothstep(0.24, 1.0, abs(coord)));
-    vec3 base = vec3(0.15, 0.80, 0.52);
-    vec3 crown = mix(vec3(0.09, 0.36, 0.65), vec3(0.34, 0.20, 0.61), r);
-    vec3 hue = mix(base, crown, smoothstep(0.06, 0.68, y));
-    return envelope * (hue * stripe * smoothstep(-0.02, 0.07, y) * taper * intensity * 0.30
-                      + base * edge * (0.13 + 0.08 * stripe)
-                      + hue * exp2(-4.8 * abs(y)) * 0.048);
+    // Fold spacing compresses in the distance. Their base never samples a different curve.
+    float folds = 78.0 * path + 1.4 * sin(7.5 * path + phase);
+    float strand = floor(folds);
+    float r = hash(vec2(strand, 9.0 + direction));
+    float stripe = 1.0 - smoothstep(0.035, 0.29, abs(fract(folds) - (0.30 + 0.34 * r)));
+    float intensity = 0.28 + 0.72 * r * r;
+    float hem = exp2(-abs(y) * 13.0);
+    float halo = exp2(-abs(y) * 3.3);
+    float aboveHem = smoothstep(0.0, 0.11, y);
+    float veil = exp2(-1.22 * max(0.0, y)) * aboveHem;
+    float rayHeight = 1.3 + 2.6 * r;
+    float ray = stripe * intensity * aboveHem
+              * (1.0 - smoothstep(0.06, rayHeight, y))
+              * exp2(-0.49 * max(0.0, y));
+    vec3 base = tint;
+    vec3 crown = mix(vec3(0.08, 0.38, 0.67), vec3(0.28, 0.22, 0.56), r);
+    vec3 spectrum = mix(base, crown, smoothstep(0.25, 2.6, y));
+    float fade = strength * smoothstep(-0.048, 0.18, along) * (0.48 + 0.52 * path);
+    return fade * (base * (0.52 * hem + 0.17 * halo)
+                   + spectrum * (0.35 * veil + 0.90 * ray));
 }
 
 void main() {
@@ -59,11 +52,9 @@ void main() {
     float star = (1.0 - smoothstep(0.025, 0.22, length(point))) * step(0.912, seed);
     sky += star * vec3(0.45, 0.57, 0.69) * smoothstep(0.32, 0.73, p.y);
 
-    sky += curtain(p, 0.38, -0.22, -0.28,  uPhase, 1.00);
-    sky += curtain(p, 0.45,  0.13, -0.05, -uPhase + 2.7, 0.92);
-    sky += curtain(p, 0.58,  0.24,  0.41,  uPhase + 4.0, 0.69);
-    sky += spectralFolds(p, 0.333, 0.55, 0.166, 0.28, uPhase);
-    sky += spectralFolds(p, 0.584, 0.40, 0.245, 0.31, -uPhase + 2.3) * 0.77;
+    sky += curtain(p, 0.51, -1.0, 1.43, uPhase, 1.00, vec3(0.22, 0.99, 0.59));
+    sky += curtain(p, 0.65, -1.0, 0.54, -uPhase + 2.7, 0.76, vec3(0.08, 0.74, 0.59));
+    sky += curtain(p, 0.54, 1.0, 0.78, uPhase + 4.0, 0.75, vec3(0.17, 0.78, 0.53));
     float horizonGlow = exp2(-8.0 * abs(x - 0.53))
                       * exp2(-12.0 * abs(p.y - 0.29));
     sky += vec3(0.26, 0.43, 0.10) * horizonGlow;
