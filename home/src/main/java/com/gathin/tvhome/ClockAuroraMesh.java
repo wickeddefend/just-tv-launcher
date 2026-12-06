@@ -1,6 +1,7 @@
 package com.gathin.tvhome;
 
 import java.nio.FloatBuffer;
+import java.util.Random;
 
 /** A pair of continuous curtains, projected from an atmosphere on a sphere. */
 final class ClockAuroraMesh {
@@ -13,19 +14,62 @@ final class ClockAuroraMesh {
     private static final double TILT_COS = 0.965925826;
     private static final double TILT_SIN = 0.258819045;
 
-    private ClockAuroraMesh() {}
+    // Two compatible colors per family, from the lower hem to the upper veil.
+    private static final float[][] PALETTES = {
+            {0.24f, 0.96f, 0.46f, 0.10f, 0.60f, 0.66f}, // jade
+            {0.13f, 0.90f, 0.75f, 0.14f, 0.48f, 0.87f}, // turquoise
+            {0.28f, 0.66f, 0.98f, 0.43f, 0.33f, 0.88f}, // blue
+            {0.59f, 0.46f, 0.99f, 0.75f, 0.27f, 0.76f}, // violet
+            {0.86f, 0.43f, 0.77f, 0.67f, 0.27f, 0.72f}  // rose
+    };
+    private final double bias;
+    private final double amplitude;
+    private final double frequency;
+    private final double bend;
+    private final double accent;
+    private final double spread;
+    private final int palette;
+    private final int neighbor;
+    private final double palettePhase;
 
-    static void write(FloatBuffer target, float phase) {
+    ClockAuroraMesh(long seed) {
+        Random random = new Random(seed);
+        bias = sample(random, -0.084, -0.030);
+        amplitude = sample(random, 0.040, 0.079);
+        frequency = sample(random, 17.0, 29.0);
+        bend = sample(random, -0.85, 1.40);
+        accent = sample(random, 0.009, 0.025);
+        spread = sample(random, 0.065, 0.111);
+        palette = random.nextInt(PALETTES.length);
+        if (palette == 0) neighbor = 1;
+        else if (palette == PALETTES.length - 1) neighbor = palette - 1;
+        else neighbor = palette + (random.nextBoolean() ? 1 : -1);
+        palettePhase = sample(random, 0.0, 2.0 * Math.PI);
+    }
+
+    private static double sample(Random random, double low, double high) {
+        return low + (high - low) * random.nextDouble();
+    }
+
+    void writePalette(float[] target, float phase) {
+        float blend = (float) smooth(0.0, 1.0, 0.5 + 0.5 * Math.sin(phase + palettePhase));
+        for (int i = 0; i < 6; i++) {
+            target[i] = PALETTES[palette][i]
+                    + blend * (PALETTES[neighbor][i] - PALETTES[palette][i]);
+        }
+    }
+
+    void write(FloatBuffer target, float phase) {
         target.clear();
         for (int curtain = 0; curtain < CURTAINS; curtain++) {
             for (int i = 0; i <= SECTIONS; i++) {
                 double u = (double) i / SECTIONS;
                 // More vertices near the viewer, where the ultra-wide image stretches the folds.
                 double z = 0.019 + 0.49 * u * u;
-                double x = -0.052 + 0.043 * Math.sin(22.0 * z + 0.2)
-                        + 0.011 * Math.sin(49.0 * z - phase)
-                        + 0.004 * Math.sin(90.0 * z + 2.0 * phase);
-                if (curtain == 1) x += 0.085 + 0.026 * Math.sin(14.0 * z + 0.9);
+                double x = bias + amplitude * Math.sin(frequency * z + bend + 0.28 * Math.sin(phase))
+                        + accent * Math.sin((frequency * 1.94) * z - phase + bend)
+                        + 0.005 * Math.sin(90.0 * z + 2.0 * phase);
+                if (curtain == 1) x += spread + 0.027 * Math.sin(14.0 * z + bend - 0.35 * Math.sin(phase));
                 double baseline = energy(z, phase, curtain);
                 double fade = smooth(0.0, 0.065, u) * (1.0 - smooth(0.70, 1.0, u));
                 double lift = 0.240 + 0.108 * smooth(0.45, 0.9, baseline);

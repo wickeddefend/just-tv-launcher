@@ -19,7 +19,7 @@ void main() {
 
     float horizonGlow = exp2(-8.0 * abs(x - 0.53))
                       * exp2(-12.0 * abs(p.y - 0.29));
-    sky += vec3(0.26, 0.43, 0.10) * horizonGlow;
+    sky += vec3(0.055, 0.083, 0.102) * horizonGlow;
 
     // Low clouds cut in front of the green haze, but never cover the overhead beams.
     float clouds = 0.255 + 0.082 * sin(8.6 * x + 0.6)

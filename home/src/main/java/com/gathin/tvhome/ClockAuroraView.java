@@ -14,6 +14,7 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.charset.StandardCharsets;
+import java.util.Random;
 
 import javax.microedition.khronos.egl.EGLConfig;
 import javax.microedition.khronos.opengles.GL10;
@@ -86,6 +87,10 @@ final class ClockAuroraView extends GLSurfaceView {
         private int curtainProgram;
         private int curtainPosition;
         private int curtainLight;
+        private int curtainBase;
+        private int curtainCrown;
+        private final ClockAuroraMesh mesh = new ClockAuroraMesh(new Random().nextLong());
+        private final float[] palette = new float[6];
         private int program;
         private int position;
         private int phase;
@@ -106,6 +111,8 @@ final class ClockAuroraView extends GLSurfaceView {
                 curtainProgram = linkProgram(CURTAIN_VERTEX, loadFragment(context, R.raw.clock_aurora_curtain));
                 curtainPosition = GLES20.glGetAttribLocation(curtainProgram, "aPosition");
                 curtainLight = GLES20.glGetAttribLocation(curtainProgram, "aLight");
+                curtainBase = GLES20.glGetUniformLocation(curtainProgram, "uBase");
+                curtainCrown = GLES20.glGetUniformLocation(curtainProgram, "uCrown");
             } catch (IOException | IllegalStateException error) {
                 Log.w(TAG, "Aurora unavailable; keeping the black screensaver", error);
                 post(() -> {
@@ -134,9 +141,12 @@ final class ClockAuroraView extends GLSurfaceView {
             if (curtainProgram != 0) drawCurtains(angle);
         }
         private void drawCurtains(float angle) {
-            ClockAuroraMesh.write(curtains, angle);
+            mesh.write(curtains, angle);
+            mesh.writePalette(palette, angle);
             int stride = ClockAuroraMesh.COMPONENTS * Float.BYTES;
             GLES20.glUseProgram(curtainProgram);
+            GLES20.glUniform3fv(curtainBase, 1, palette, 0);
+            GLES20.glUniform3fv(curtainCrown, 1, palette, 3);
             GLES20.glEnable(GLES20.GL_BLEND);
             GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE);
             GLES20.glEnableVertexAttribArray(curtainPosition);
