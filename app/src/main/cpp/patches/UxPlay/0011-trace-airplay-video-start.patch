@@ -1,0 +1,15 @@
+diff --git a/lib/http_handlers.h b/lib/http_handlers.h
+index afacab5..c6f2c80 100644
+--- a/lib/http_handlers.h
++++ b/lib/http_handlers.h
+@@ -663,0 +664 @@ http_handler_action(raop_conn_t *conn, http_request_t *request, http_response_t
++            logger_log(raop->logger, LOGGER_ERR, "AirPlay probe: received HLS master playlist");
+diff --git a/lib/raop.c b/lib/raop.c
+index 07564e1..2414e6c 100644
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -223,0 +224,4 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
++    if (!strcmp(method, "POST") && !strcmp(url, "/play")) {
++        logger_log(raop->logger, LOGGER_ERR, "AirPlay probe: received video play request");
++    }
++

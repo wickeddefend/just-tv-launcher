@@ -3,7 +3,7 @@ name: Android TV APK
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, 'debug/airplay-video-trace']
     tags: ['v*']
   workflow_dispatch:
 
