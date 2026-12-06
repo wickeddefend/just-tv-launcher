@@ -3528,7 +3528,12 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
         List<View> folded = new ArrayList<>();
         boolean sawNonHdmi = false;
         // An explicit root URI asks the Live TV app to leave any HDMI source selected by its own UI.
-        boolean rootChannel = TvContract.Channels.CONTENT_URI.toString().equals(liveTvInputId);
+        String systemLiveTvPackage = getString(R.string.live_tv_package);
+        boolean stockXiaomi = InputSources.usesStockChannelUri(Build.MODEL, Build.DEVICE,
+                systemLiveTvPackage);
+        String tunerPackage = stockXiaomi ? systemLiveTvPackage : liveTvPkg;
+        boolean rootChannel = stockXiaomi
+                || TvContract.Channels.CONTENT_URI.toString().equals(liveTvInputId);
         String tunerId = null;
         boolean tunerIsHw = false;
         boolean tunerIsAnalog = false;
@@ -3665,7 +3670,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
             addInputRow(rows, popup, R.drawable.ic_input, getString(R.string.inputs), -1, this::openSourcePanel);
         }
         Intent liveTv = liveTvIntent();
-        if (liveTv != null && tunerId != null) {
+        if ((liveTv != null || stockXiaomi) && tunerId != null) {
             // Tune that input only when the Live TV package itself handles the URI.
             // The unrestricted input player also resolves it (that is how HDMI opens), but on the
             // AIWA AI PONT SA that player stays black, and the Live TV package does not handle the
@@ -3679,7 +3684,7 @@ public class MainActivity extends Activity implements AppAdapter.TileListener {
                     .setDataAndType(configured ? TvContract.buildChannelsUriForInput(tunerId)
                                     : TvContract.buildChannelUriForPassthroughInput(tunerId),
                             configured ? TvContract.Channels.CONTENT_TYPE : TvContract.Channels.CONTENT_ITEM_TYPE)
-                    .setPackage(liveTvPkg);
+                    .setPackage(tunerPackage);
             ComponentName handler = tuned.resolveActivity(getPackageManager());
             if (handler != null) {
                 // On some MediaTek sets the tuner passthrough URI leaves the app's HDMI source selected.

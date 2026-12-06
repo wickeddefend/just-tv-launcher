@@ -11,6 +11,13 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 public class InputSourcesTest {
+    @Test public void stockChannelUriIsSpecificToTheXiaomiTuner() {
+        assertTrue(InputSources.usesStockChannelUri("MiTV-MSSP1", "nino", "com.mediatek.wwtv.tvcenter"));
+        assertFalse(InputSources.usesStockChannelUri("MiTV-MSSP1", "another-device", "com.mediatek.wwtv.tvcenter"));
+        assertFalse(InputSources.usesStockChannelUri("another-model", "nino", "com.mediatek.wwtv.tvcenter"));
+        assertFalse(InputSources.usesStockChannelUri("MiTV-MSSP1", "nino", "another.player"));
+    }
+
     @Test public void mapsTheLastInputComponent() {
         assertEquals(Integer.valueOf(25), InputSources.mapped(
                 Collections.singletonList("HW7=25"), "service/.Hdmi/HW7"));
