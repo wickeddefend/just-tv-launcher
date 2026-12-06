@@ -19,26 +19,27 @@ vec3 curtain(vec2 p, float center, float direction, float pitch,
     float edgeY = 0.26 + pitch * depth + 0.45 * depth * depth + span * 0.62 * bend;
     float y = (p.y - edgeY) / span;
 
-    // Fold spacing compresses in the distance. Their base never samples a different curve.
-    float folds = 78.0 * path + 1.4 * sin(7.5 * path + phase);
-    float strand = floor(folds);
-    float r = hash(vec2(strand, 9.0 + direction));
-    float stripe = 1.0 - smoothstep(0.035, 0.29, abs(fract(folds) - (0.30 + 0.34 * r)));
-    float intensity = 0.28 + 0.72 * r * r;
-    float hem = exp2(-abs(y) * 13.0);
+    // Continuous waves of emission: no discrete rays or discontinuous gaps.
+    // The finer folds blur with altitude while wider patches drift along the curtain.
+    float rise = max(0.0, y);
+    float shimmer = sin(17.0 * path - 2.0 * phase + 1.6 * rise);
+    float drift = 0.5 + 0.5 * sin(29.0 * path + 1.4 * shimmer + phase - 0.62 * rise);
+    float fold = 0.5 + 0.5 * sin(61.0 * path + 1.3 * shimmer - phase + 0.82 * rise);
+    float detail = mix(fold, 0.5, smoothstep(0.78, 3.2, rise));
+    float brightness = (0.28 + 0.72 * drift) * (0.35 + 0.65 * detail);
+    float hem = exp2(-abs(y) * 11.0);
     float halo = exp2(-abs(y) * 3.3);
-    float aboveHem = smoothstep(0.0, 0.11, y);
-    float veil = exp2(-1.22 * max(0.0, y)) * aboveHem;
-    float rayHeight = 1.3 + 2.6 * r;
-    float ray = stripe * intensity * aboveHem
-              * (1.0 - smoothstep(0.06, rayHeight, y))
-              * exp2(-0.49 * max(0.0, y));
+    float aboveHem = smoothstep(-0.02, 0.17, y);
+    float veil = exp2(-1.22 * rise) * aboveHem;
+    float height = 1.75 + 2.15 * drift;
+    float emission = brightness * aboveHem * exp2(-0.65 * rise)
+                   * (1.0 - smoothstep(0.22, height, y));
     vec3 base = tint;
-    vec3 crown = mix(vec3(0.08, 0.38, 0.67), vec3(0.28, 0.22, 0.56), r);
+    vec3 crown = mix(vec3(0.12, 0.53, 0.73), vec3(0.31, 0.28, 0.63), drift);
     vec3 spectrum = mix(base, crown, smoothstep(0.25, 2.6, y));
     float fade = strength * smoothstep(-0.048, 0.18, along) * (0.48 + 0.52 * path);
-    return fade * (base * (0.52 * hem + 0.17 * halo)
-                   + spectrum * (0.35 * veil + 0.90 * ray));
+    return fade * (base * ((0.38 + 0.21 * drift) * hem + 0.17 * halo)
+                   + spectrum * (0.19 * veil + 1.31 * emission));
 }
 
 void main() {
