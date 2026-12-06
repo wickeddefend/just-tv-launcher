@@ -26,6 +26,9 @@ final class ClockAuroraView extends GLSurfaceView {
     private static final String VERTEX =
             "attribute vec2 aPosition; varying mediump vec2 vUv;\n"
             + "void main() { vUv = aPosition * 0.5 + 0.5; gl_Position = vec4(aPosition, 0.0, 1.0); }";
+    private static final String CURTAIN_VERTEX =
+            "attribute vec2 aPosition; attribute vec3 aLight; varying mediump vec3 vLight;\n"
+            + "void main() { vLight = aLight; gl_Position = vec4(aPosition, 0.0, 1.0); }";
     private final Frame renderer;
     private boolean running;
     private final Runnable tick = new Runnable() {
@@ -75,7 +78,14 @@ final class ClockAuroraView extends GLSurfaceView {
     private final class Frame implements Renderer {
         private final FloatBuffer quad = ByteBuffer.allocateDirect(6 * Float.BYTES)
                 .order(ByteOrder.nativeOrder()).asFloatBuffer();
+        private final FloatBuffer curtains = ByteBuffer.allocateDirect(
+                ClockAuroraMesh.CURTAINS * ClockAuroraMesh.VERTICES *
+                ClockAuroraMesh.COMPONENTS * Float.BYTES)
+                .order(ByteOrder.nativeOrder()).asFloatBuffer();
         private final Context context;
+        private int curtainProgram;
+        private int curtainPosition;
+        private int curtainLight;
         private int program;
         private int position;
         private int phase;
@@ -88,10 +98,14 @@ final class ClockAuroraView extends GLSurfaceView {
         @Override public void onSurfaceCreated(GL10 unused, EGLConfig config) {
             GLES20.glClearColor(0, 0, 0, 1);
             program = 0;
+            curtainProgram = 0;
             try {
-                program = linkProgram(loadFragment(context));
+                program = linkProgram(VERTEX, loadFragment(context, R.raw.clock_aurora));
                 position = GLES20.glGetAttribLocation(program, "aPosition");
                 phase = GLES20.glGetUniformLocation(program, "uPhase");
+                curtainProgram = linkProgram(CURTAIN_VERTEX, loadFragment(context, R.raw.clock_aurora_curtain));
+                curtainPosition = GLES20.glGetAttribLocation(curtainProgram, "aPosition");
+                curtainLight = GLES20.glGetAttribLocation(curtainProgram, "aLight");
             } catch (IOException | IllegalStateException error) {
                 Log.w(TAG, "Aurora unavailable; keeping the black screensaver", error);
                 post(() -> {
@@ -117,11 +131,32 @@ final class ClockAuroraView extends GLSurfaceView {
             GLES20.glVertexAttribPointer(position, 2, GLES20.GL_FLOAT, false, 0, quad);
             GLES20.glDrawArrays(GLES20.GL_TRIANGLES, 0, 3);
             GLES20.glDisableVertexAttribArray(position);
+            if (curtainProgram != 0) drawCurtains(angle);
+        }
+        private void drawCurtains(float angle) {
+            ClockAuroraMesh.write(curtains, angle);
+            int stride = ClockAuroraMesh.COMPONENTS * Float.BYTES;
+            GLES20.glUseProgram(curtainProgram);
+            GLES20.glEnable(GLES20.GL_BLEND);
+            GLES20.glBlendFunc(GLES20.GL_ONE, GLES20.GL_ONE);
+            GLES20.glEnableVertexAttribArray(curtainPosition);
+            GLES20.glEnableVertexAttribArray(curtainLight);
+            curtains.position(0);
+            GLES20.glVertexAttribPointer(curtainPosition, 2, GLES20.GL_FLOAT, false, stride, curtains);
+            curtains.position(2);
+            GLES20.glVertexAttribPointer(curtainLight, 3, GLES20.GL_FLOAT, false, stride, curtains);
+            for (int i = 0; i < ClockAuroraMesh.CURTAINS; i++) {
+                GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, i * ClockAuroraMesh.VERTICES,
+                        ClockAuroraMesh.VERTICES);
+            }
+            GLES20.glDisableVertexAttribArray(curtainLight);
+            GLES20.glDisableVertexAttribArray(curtainPosition);
+            GLES20.glDisable(GLES20.GL_BLEND);
         }
     }
 
-    private static String loadFragment(Context context) throws IOException {
-        try (InputStream input = context.getResources().openRawResource(R.raw.clock_aurora);
+    private static String loadFragment(Context context, int resource) throws IOException {
+        try (InputStream input = context.getResources().openRawResource(resource);
              ByteArrayOutputStream buffer = new ByteArrayOutputStream()) {
             byte[] chunk = new byte[2048];
             int length;
@@ -130,8 +165,8 @@ final class ClockAuroraView extends GLSurfaceView {
         }
     }
 
-    private static int linkProgram(String fragment) {
-        int vertex = compile(GLES20.GL_VERTEX_SHADER, VERTEX);
+    private static int linkProgram(String vertexSource, String fragment) {
+        int vertex = compile(GLES20.GL_VERTEX_SHADER, vertexSource);
         int pixel = 0;
         try {
             pixel = compile(GLES20.GL_FRAGMENT_SHADER, fragment);
