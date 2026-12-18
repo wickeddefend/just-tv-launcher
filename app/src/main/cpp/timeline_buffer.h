@@ -78,7 +78,8 @@ public:
             }
             if (r == w) break;
             const size_t i = r % mCapacity;
-            if (mFramePts[i / channels] > deadline) continue;
+            // Rounding at 44.1 kHz or tiny clock slews must not create one-frame gaps.
+            if (mFramePts[i / channels] > deadline + NS_PER_SEC / (2 * rate)) continue;
             memcpy(dst + f * channels, mBuf.get() + i, channels * sizeof(int16_t));
             r += channels;
         }
@@ -266,7 +267,15 @@ public:
     void write(const int16_t *pcm, size_t samples, int64_t ptsNs) {
         if (samples == 0) return;
         if (mScheduled) {
-            if (ptsNs > 0) mRing.write(pcm, samples - samples % mChannels, ptsNs, mSampleRate);
+            if (ptsNs <= 0) return;
+            // Keep adjacent decoded packets contiguous across small clock-estimator changes.
+            const int64_t delta = ptsNs - mExpectedPtsNs;
+            if (mExpectedPtsNs != 0 && delta > -1'000'000 && delta < 1'000'000) {
+                ptsNs = mExpectedPtsNs;
+            }
+            const size_t frames = samples / mChannels;
+            mRing.write(pcm, frames * mChannels, ptsNs, mSampleRate);
+            mExpectedPtsNs = ptsNs + (int64_t)frames * NS_PER_SEC / mSampleRate;
             return;
         }
         // pts 0 = sender clock not NTP synced yet
@@ -314,7 +323,8 @@ public:
         const int64_t now = monoNs();
         if (mScheduled) {
             // Compare sender deadlines with when this callback's PCM will be heard.
-            if (mRing.readScheduled(out, frames, now + presentationDelayNs, mSampleRate)) {
+            const int64_t blockStart = mRenderClock.nextBlock(now, frames, mSampleRate);
+            if (mRing.readScheduled(out, frames, blockStart + presentationDelayNs, mSampleRate)) {
                 mMetrics.countDrop();
             }
             noteSignal(out, need);
@@ -382,15 +392,21 @@ public:
 
     // rebuild prebuffer cushion before resuming, e.g. after output stream restart;
     // must not run concurrently with read()
-    void reprime() { mPriming = true; }
+    void reprime() {
+        mPriming = true;
+        mRenderClock = {};
+    }
 
-    void flushScheduled() { mRing.requestDiscard(); }
+    void flushScheduled() {
+        mExpectedPtsNs = 0;
+        mRing.requestDiscard();
+    }
 
     // drop buffered audio + rebuild cushion, so resume after pause doesn't play stale
     // tail; only while output callback is stopped (skip() is consumer-side)
     void flushAndReprime() {
         mRing.skip(mRing.available());
-        mPriming = true;
+        reprime();
     }
 
     // debug snapshot: backlog + tuned cushion (ms) + counters; reads only atomics, any thread
@@ -448,6 +464,7 @@ private:
     SpscRing mRing;
     TimelineMetrics mMetrics;
     std::atomic<uint32_t> mSignalFrames{0};
+    RenderClock mRenderClock;            // callback only, except while stopped
     bool mPriming = true;                // stream start: buffer output to build cushion
     uint32_t mPrimeSilenceFrames = 0;    // consumer-only: silence frames output while priming with partial data
     int64_t mLastTrimBlockNs = 0;        // consumer-only: last trim/underrun time (trim throttle)

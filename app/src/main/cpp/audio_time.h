@@ -16,6 +16,37 @@ static inline int64_t clockNs(clockid_t clock) {
 
 static inline int64_t monoNs() { return clockNs(CLOCK_MONOTONIC); }
 
+// Output clock for scheduled PCM. Callback delivery is not an audio timestamp:
+// use it to start or recover the clock, then advance by the actual frame count.
+class RenderClock {
+public:
+    int64_t nextBlock(int64_t nowNs, int frames, int rate) {
+        const int64_t error = nowNs - mNextNs;
+        if (mNextNs == 0 || error < -250'000'000 || error > 250'000'000) {
+            mNextNs = nowNs;
+            mRemainder = 0;
+            mPhaseErrorNs = 0;
+        } else {
+            // A single late callback must not remove samples from the stream.
+            mPhaseErrorNs += (std::clamp<int64_t>(error, -20'000'000, 20'000'000)
+                              - mPhaseErrorNs) / 32;
+            if (mPhaseErrorNs > 2'000'000 || mPhaseErrorNs < -2'000'000) {
+                mNextNs += std::clamp<int64_t>(mPhaseErrorNs / 256, -8'000, 8'000);
+            }
+        }
+        const int64_t start = mNextNs;
+        const int64_t frameNs = (int64_t)frames * NS_PER_SEC + mRemainder;
+        mNextNs += frameNs / rate;
+        mRemainder = frameNs % rate;
+        return start;
+    }
+
+private:
+    int64_t mNextNs = 0;
+    int64_t mRemainder = 0;
+    int64_t mPhaseErrorNs = 0;
+};
+
 // Producer-side filter for measured time between handing a frame to Android and
 // its presentation. Estimate continuously, but publish only at interval boundaries.
 class OutputDelayFilter {
