@@ -31,7 +31,7 @@ public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *, void *audioData,
                                           int32_t numFrames) override {
         auto *out = static_cast<int16_t *>(audioData);
-        mTimeline->read(out, numFrames);
+        mTimeline->read(out, numFrames, mPresentationDelayNs.load(std::memory_order_relaxed));
 
         const float gain = mClientGain.load(std::memory_order_relaxed);
         if (gain < 1.0f) {
@@ -50,6 +50,7 @@ private:
     std::shared_ptr<LogSink> mLog;
     const int mChannels;
     std::atomic<float> mClientGain{1.0f};
+    std::atomic<int32_t> mPresentationDelayNs{0};
     std::weak_ptr<AudioOutput> mOwner;
 };
 
@@ -102,6 +103,27 @@ public:
 
     void setClientGain(float g) { mCallbacks->setClientGain(g); }
 
+    // Called on the RAOP producer, never inside onAudioReady. The stream can
+    // change on route loss, so sample under the same lock as open/close.
+    void samplePresentationDelay() {
+        std::unique_lock<std::mutex> lk(mLock, std::try_to_lock);
+        if (!lk.owns_lock() || !mStream ||
+            mStream->getAudioApi() != oboe::AudioApi::AAudio) return;
+        const int64_t now = monoNs();
+        if (now < mNextDelaySampleNs) return;
+        mNextDelaySampleNs = now + 125'000'000;
+
+        const auto result = mStream->calculateLatencyMillis();
+        if (result && mDelayFilter.observe(result.value())) {
+            const int32_t estimate = mDelayFilter.delayNs();
+            mCallbacks->mPresentationDelayNs.store(estimate, std::memory_order_relaxed);
+            if (!mLoggedDelay) {
+                mLog->info("RAOP output delay estimate: %.1f ms", estimate / 1e6);
+                mLoggedDelay = true;
+            }
+        }
+    }
+
     // packed: nests into AudioDebugData with fixed layout
     struct __attribute__((packed)) Debug {
         int32_t xrun;  // cumulative
@@ -128,6 +150,10 @@ private:
     }
 
     bool openLocked() {  // caller holds mLock
+        mDelayFilter = {};
+        mNextDelaySampleNs = 0;
+        mLoggedDelay = false;
+        mCallbacks->mPresentationDelayNs.store(0, std::memory_order_relaxed);
         // see: https://developer.android.com/games/sdk/oboe/low-latency-audio
         oboe::AudioStreamBuilder b;
         b.setDirection(oboe::Direction::Output)
@@ -186,6 +212,9 @@ private:
     std::shared_ptr<OboeCallbacks> mCallbacks;
     std::shared_ptr<oboe::AudioStream> mStream;
     std::mutex mLock;                    // guards open/close
+    OutputDelayFilter mDelayFilter;       // under mLock
+    int64_t mNextDelaySampleNs = 0;
+    bool mLoggedDelay = false;
     int32_t mLastXrun = 0;               // debug-poll thread only
 };
 

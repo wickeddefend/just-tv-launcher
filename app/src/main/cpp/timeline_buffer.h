@@ -308,12 +308,15 @@ public:
     }
 
     // consumer: pop frames*channels samples into out, silence-padded on underrun
-    void read(int16_t *out, int32_t frames) {
+    void read(int16_t *out, int32_t frames, int64_t presentationDelayNs = 0) {
         const size_t need = (size_t)frames * mChannels;
         const size_t tuned = mTracker.target();
         const int64_t now = monoNs();
         if (mScheduled) {
-            if (mRing.readScheduled(out, frames, now, mSampleRate)) mMetrics.countDrop();
+            // Compare sender deadlines with when this callback's PCM will be heard.
+            if (mRing.readScheduled(out, frames, now + presentationDelayNs, mSampleRate)) {
+                mMetrics.countDrop();
+            }
             noteSignal(out, need);
             return;
         }
