@@ -3,7 +3,7 @@ name: Android TV APK
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, fix/music-assistant-airplay]
     tags: ['v*']
   workflow_dispatch:
 
