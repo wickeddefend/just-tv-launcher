@@ -1,0 +1,230 @@
+diff --git a/lib/raop.c b/lib/raop.c
+index b612497..02bcbf8 100644
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -120,6 +120,7 @@ struct raop_conn_s {
+     char *client_session_id;
+     bool authenticated;
+     bool have_active_remote;
++    bool classic_alac_announced;
+ };
+ typedef struct raop_conn_s raop_conn_t;
+ 
+@@ -425,9 +426,11 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
+             }
+         } else if (!strcmp(method, "OPTIONS")) {
+             handler = &raop_handler_options;
++        } else if (!strcmp(method, "ANNOUNCE")) {
++            handler = &raop_handler_classic_announce;
+         } else if (!strcmp(method, "SETUP")) {
+             raop->hls_pending = false;
+-            handler = &raop_handler_setup;
++            handler = conn->classic_alac_announced ? &raop_handler_classic_setup : &raop_handler_setup;
+         } else if (!strcmp(method, "GET_PARAMETER")) {
+             handler = &raop_handler_get_parameter;
+         } else if (!strcmp(method, "SET_PARAMETER")) {
+diff --git a/lib/raop_buffer.c b/lib/raop_buffer.c
+index 45a3e4c..6cdf036 100644
+--- a/lib/raop_buffer.c
++++ b/lib/raop_buffer.c
+@@ -69,15 +69,19 @@ raop_buffer_init(logger_t *logger,
+                  const unsigned char *aeskey,
+                  const unsigned char *aesiv)
+ {
+-    assert(aeskey);
+-    assert(aesiv);
+     raop_buffer_t *raop_buffer = (raop_buffer_t *) calloc(1, sizeof(raop_buffer_t));
+     if (!raop_buffer) {
+         return NULL;
+     }
+     raop_buffer->logger = logger;
+     // Need to be initialized internally
+-    raop_buffer->aes_ctx = aes_cbc_init(aeskey, aesiv, AES_DECRYPT);
++    if (aeskey && aesiv) {
++        raop_buffer->aes_ctx = aes_cbc_init(aeskey, aesiv, AES_DECRYPT);
++        if (!raop_buffer->aes_ctx) {
++            free(raop_buffer);
++            return NULL;
++        }
++    }
+ 
+     for (int i = 0; i < RAOP_BUFFER_LENGTH; i++) {
+         raop_buffer_entry_t *entry = &raop_buffer->entries[i];
+@@ -101,7 +105,9 @@ raop_buffer_destroy(raop_buffer_t *raop_buffer)
+     }
+ 
+     if (raop_buffer) {
+-        aes_cbc_destroy(raop_buffer->aes_ctx);
++        if (raop_buffer->aes_ctx) {
++            aes_cbc_destroy(raop_buffer->aes_ctx);
++        }
+         free(raop_buffer);
+     }
+ 
+@@ -117,6 +123,11 @@ int
+ raop_buffer_decrypt(raop_buffer_t *raop_buffer, unsigned char *data, unsigned char* output, unsigned int payload_size, unsigned int *outputlen)
+ {
+     assert(raop_buffer);
++    if (!raop_buffer->aes_ctx) {
++        memcpy(output, data + 12, payload_size);
++        *outputlen = payload_size;
++        return 0;
++    }
+     if (DECRYPTION_TEST) {
+         char *str = utils_data_to_string(data,12,12);
+         logger_log(raop_buffer->logger, LOGGER_INFO, "encrypted 12 byte header %s", str);
+diff --git a/lib/raop_handlers.h b/lib/raop_handlers.h
+index b3f3b17..c48a500 100644
+--- a/lib/raop_handlers.h
++++ b/lib/raop_handlers.h
+@@ -589,7 +589,149 @@ raop_handler_options(raop_conn_t *conn,
+                      http_request_t *request, http_response_t *response,
+                      char **response_data, int *response_datalen)
+ {
+-    http_response_add_header(response, "Public", "SETUP, RECORD, FLUSH, TEARDOWN, OPTIONS, GET_PARAMETER, SET_PARAMETER");
++    http_response_add_header(response, "Public", "ANNOUNCE, SETUP, RECORD, FLUSH, TEARDOWN, OPTIONS, GET_PARAMETER, SET_PARAMETER");
++}
++
++
++/* Classic AirPlay audio uses SDP and RTP/UDP, not the mirroring plist setup.
++ * The Android decoder already supports this exact ALAC format (352/16/2/44100).
++ * Encrypted legacy sessions and PIN/password mode are deliberately not accepted. */
++static void
++raop_handler_classic_announce(raop_conn_t *conn, http_request_t *request,
++                              http_response_t *response, char **response_data,
++                              int *response_datalen)
++{
++    if (conn->raop->use_pin || conn->raop->callbacks.passwd) {
++        http_response_init(response, "RTSP/1.0", 403, "Classic RAOP not available with authentication");
++        return;
++    }
++    if (conn->raop_rtp || conn->raop_ntp) {
++        http_response_init(response, "RTSP/1.0", 455, "Method Not Valid in This State");
++        return;
++    }
++    conn->classic_alac_announced = false;
++
++    const char *content_type = http_request_get_header(request, "Content-Type");
++    int len = 0;
++    const char *body = http_request_get_data(request, &len);
++    if (!content_type || strcmp(content_type, "application/sdp") || !body || len <= 0 || len > 4096) {
++        http_response_init(response, "RTSP/1.0", 400, "Invalid SDP");
++        return;
++    }
++    bool alac = false, format = false;
++    const char *end = body + len;
++    while (body < end) {
++        const char *newline = memchr(body, '\n', end - body);
++        const char *line_end = newline ? newline : end;
++        size_t size = line_end - body;
++        if (size && body[size - 1] == '\r') size--;
++        static const char codec[] = "a=rtpmap:96 AppleLossless";
++        static const char fmt[] = "a=fmtp:96 352 0 16 40 10 14 2 255 0 0 44100";
++        if (size == sizeof(codec) - 1 && !memcmp(body, codec, size)) alac = true;
++        if (size == sizeof(fmt) - 1 && !memcmp(body, fmt, size)) format = true;
++        if ((size >= 12 && !memcmp(body, "a=rsaaeskey:", 12)) ||
++            (size >= 11 && !memcmp(body, "a=fpaeskey:", 11)) ||
++            (size >= 8 && !memcmp(body, "a=aesiv:", 8))) {
++            http_response_init(response, "RTSP/1.0", 415, "Encrypted Classic RAOP not supported");
++            return;
++        }
++        body = newline ? newline + 1 : end;
++    }
++    if (!alac || !format) {
++        http_response_init(response, "RTSP/1.0", 415, "Unsupported ALAC format");
++        return;
++    }
++    conn->classic_alac_announced = true;
++}
++
++static unsigned short
++raop_classic_transport_port(const char *transport, const char *field)
++{
++    size_t field_len = strlen(field);
++    const char *token = transport;
++    while ((token = strchr(token, ';'))) {
++        token++;
++        while (*token == ' ') token++;
++        if (strncmp(token, field, field_len) || token[field_len] != '=') continue;
++        token += field_len + 1;
++        unsigned int port = 0;
++        if (*token < '0' || *token > '9') return 0;
++        do {
++            port = port * 10 + (*token++ - '0');
++            if (port > 65535) return 0;
++        } while (*token >= '0' && *token <= '9');
++        return !*token || *token == ';' ? (unsigned short)port : 0;
++    }
++    return 0;
++}
++
++static void
++raop_handler_classic_setup(raop_conn_t *conn, http_request_t *request,
++                           http_response_t *response, char **response_data,
++                           int *response_datalen)
++{
++    raop_t *raop = conn->raop;
++    if (conn->raop_rtp || conn->raop_ntp) {
++        http_response_init(response, "RTSP/1.0", 455, "Method Not Valid in This State");
++        return;
++    }
++    const char *transport = http_request_get_header(request, "Transport");
++    if (!transport || strncmp(transport, "RTP/AVP/UDP;", 12)) {
++        http_response_init(response, "RTSP/1.0", 461, "Unsupported Transport");
++        return;
++    }
++    unsigned short remote_control = raop_classic_transport_port(transport, "control_port");
++    unsigned short remote_timing = raop_classic_transport_port(transport, "timing_port");
++    if (!remote_control || !remote_timing) {
++        http_response_init(response, "RTSP/1.0", 461, "Missing UDP ports");
++        return;
++    }
++    char remote[64] = {0};
++    if (utils_ipaddress_to_string(conn->remotelen, conn->remote, conn->zone_id, remote, sizeof(remote)) <= 0) {
++        http_response_init(response, "RTSP/1.0", 500, "Invalid peer address");
++        return;
++    }
++
++    timing_protocol_t time_protocol = NTP;
++    unsigned short timing = 0, control = 0, audio = 0;
++    conn->raop_ntp = raop_ntp_init(raop->logger, &raop->callbacks, remote,
++                                   conn->remotelen, remote_timing, &time_protocol);
++    if (!conn->raop_ntp) goto fail;
++    raop_ntp_start(conn->raop_ntp, &timing);
++    if (!timing) goto fail;
++    conn->raop_rtp = raop_rtp_init(raop->logger, &raop->callbacks, conn->raop_ntp,
++                                   remote, conn->remotelen, NULL, NULL);
++    if (!conn->raop_rtp) goto fail;
++
++    unsigned char codec = 2;
++    unsigned short samples = 352;
++    unsigned int sample_rate = AUDIO_SAMPLE_RATE;
++    bool screen = false, music = true;
++    uint64_t audio_format = 1ULL << 18; /* ALAC, 44100 Hz, 16-bit stereo */
++    if (raop->callbacks.audio_get_format) {
++        raop->callbacks.audio_get_format(raop->callbacks.cls, &codec, &samples, &screen, &music, &audio_format);
++    }
++    raop_rtp_start_audio(conn->raop_rtp, &remote_control, &control, &audio, &codec, &sample_rate);
++    if (!control || !audio) goto fail;
++
++    char value[140];
++    snprintf(value, sizeof(value), "RTP/AVP/UDP;unicast;mode=record;server_port=%u;control_port=%u;timing_port=%u",
++             audio, control, timing);
++    http_response_add_header(response, "Transport", value);
++    http_response_add_header(response, "Session", "1");
++    logger_log(raop->logger, LOGGER_INFO, "Classic AirPlay ALAC audio session ready");
++    return;
++
++fail:
++    if (conn->raop_rtp) {
++        raop_rtp_destroy(conn->raop_rtp);
++        conn->raop_rtp = NULL;
++    }
++    if (conn->raop_ntp) {
++        raop_ntp_destroy(conn->raop_ntp);
++        conn->raop_ntp = NULL;
++    }
++    http_response_init(response, "RTSP/1.0", 500, "Could not start Classic RAOP audio");
+ }
+ 
+ static void
