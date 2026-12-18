@@ -108,6 +108,13 @@ struct AudioEngine {
         mQueued[i].store(CodecFormat{spf}, std::memory_order_release);
     }
 
+    // FLUSH is delivered by the same RAOP worker as decode().
+    void flushScheduled() {
+        if (!mScheduled) return;
+        mDecoder = {}; // join a hardware decoder before marking its PCM stale
+        mTimeline->flushScheduled();
+    }
+
     int64_t signalFrames() {
         std::unique_lock<std::mutex> lk(mRebuildLock, std::try_to_lock);
         return lk.owns_lock() && mOutputActive && mTimeline ? (int64_t)mTimeline->signalFrames() : -1;
@@ -130,18 +137,26 @@ struct AudioEngine {
     }
 
     // touches decoder: must not run concurrently with stop()
-    void decode(const uint8_t *data, size_t len, int ct, int64_t ptsNs) {
-        if (!mTimeline) return;
+    void decode(const uint8_t *data, size_t len, int ct, int64_t ptsNs, bool scheduled) {
+        if (!mTimeline || (scheduled && ptsNs <= 0)) return;
+        if (scheduled) {
+            // UxPlay supplies NTP-mapped local wall time; output runs on monotonic time.
+            const int64_t wallNow = clockNs(CLOCK_REALTIME);
+            ptsNs = monoNs() + (ptsNs - wallNow);
+        }
+        std::unique_ptr<AudioConfig> pending;
         if (mPending.load(std::memory_order_relaxed)) {
-            if (AudioConfig *raw = mPending.exchange(nullptr, std::memory_order_acquire)) {
-                std::unique_ptr<AudioConfig> c(raw);
-                mDecoder = {};
-                std::lock_guard<std::mutex> lk(mRebuildLock);
-                if (mOutputActive) mOutput->stop();
-                mOutput.reset();
-                initInternals(*c);
-                mOutputActive = mRunning ? mOutput->start() : false;
-            }
+            pending.reset(mPending.exchange(nullptr, std::memory_order_acquire));
+        }
+        if (pending || scheduled != mScheduled) {
+            mDecoder = {};
+            std::lock_guard<std::mutex> lk(mRebuildLock);
+            const AudioConfig config = pending ? *pending : *mApplied;
+            if (mOutputActive) mOutput->stop();
+            mOutput.reset();
+            mScheduled = scheduled;
+            initInternals(config);
+            mOutputActive = mRunning ? mOutput->start() : false;
         }
 
         const int ci = ctIndex(ct);
@@ -176,7 +191,7 @@ private:
     void initInternals(const AudioConfig &cfg) {
         mDecLatency.setEnableLogging(cfg.benchmarkLog);
         mTimeline = std::make_shared<TimelineBuffer>(mSampleRate, mChannels,
-                                                     cfg.staticCushionMs, cfg.percentilePct);
+                                                     cfg.staticCushionMs, cfg.percentilePct, mScheduled);
         mOutput = AudioOutput::create(mSampleRate, mChannels, cfg.oboeBufferFrames,
                                       cfg.lowLatency, mTimeline, mLog);
         mOutput->setClientGain(mClientGain);  // carry current level across rebuild
@@ -195,6 +210,7 @@ private:
     std::mutex mRebuildLock;
     std::shared_ptr<TimelineBuffer> mTimeline; // guarded by mRebuildLock
     std::shared_ptr<AudioOutput> mOutput;      // guarded by mRebuildLock
+    bool mScheduled = false;                  // decode-thread only after initialization
     bool mRunning = false;                     // requested output state, guarded by mRebuildLock
     bool mOutputActive = false;                // actual output state, guarded by mRebuildLock
     float mClientGain = 1.0f;                  // last-set sender gain, guarded by mRebuildLock
@@ -257,6 +273,10 @@ bool audio_engine_start(AudioEngine *engine) {
     return engine && engine->start();
 }
 
+void audio_engine_flush_scheduled(AudioEngine *engine) {
+    if (engine) engine->flushScheduled();
+}
+
 void audio_engine_pause(AudioEngine *engine) {
     if (engine) engine->pause();
 }
@@ -277,9 +297,9 @@ void audio_engine_destroy(AudioEngine *engine) {
 }
 
 // decode straight from RAOP audio callback, no JNI crossing
-void audio_engine_decode(AudioEngine *engine, const uint8_t *data, int len, int ct, int64_t pts_ns) {
+void audio_engine_decode(AudioEngine *engine, const uint8_t *data, int len, int ct, int64_t pts_ns, bool scheduled) {
     if (engine && data && len > 0) {
-        engine->decode(data, (size_t)len, ct, pts_ns);
+        engine->decode(data, (size_t)len, ct, pts_ns, scheduled);
     }
 }
 

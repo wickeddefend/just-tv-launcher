@@ -17,15 +17,17 @@
  */
 class SpscRing {
 public:
-    explicit SpscRing(size_t capacitySamples)
-        : mCapacity(capacitySamples), mBuf(new int16_t[capacitySamples]) {}
+    explicit SpscRing(size_t capacitySamples, int timedChannels = 0)
+        : mCapacity(capacitySamples), mBuf(new int16_t[capacitySamples]),
+          mFramePts(timedChannels ? new int64_t[capacitySamples / timedChannels] : nullptr),
+          mTimedChannels(timedChannels) {}
 
     size_t available() const {  // samples readable
         return mWrite.load(std::memory_order_acquire) - mRead.load(std::memory_order_acquire);
     }
 
     // producer: push up to n samples, drops what doesn't fit
-    size_t write(const int16_t *src, size_t n) {
+    size_t write(const int16_t *src, size_t n, int64_t ptsNs = 0, int rate = 0) {
         const size_t w = mWrite.load(std::memory_order_relaxed);
         const size_t r = mRead.load(std::memory_order_acquire);
         const size_t freeSpace = mCapacity - (w - r);
@@ -34,6 +36,12 @@ public:
         const size_t first = (n < mCapacity - wi) ? n : (mCapacity - wi);
         memcpy(&mBuf[wi], src, first * sizeof(int16_t));
         if (n > first) memcpy(&mBuf[0], src + first, (n - first) * sizeof(int16_t));
+        if (mFramePts) {
+            for (size_t i = 0; i < n; i += mTimedChannels) {
+                mFramePts[((wi + i) % mCapacity) / mTimedChannels] =
+                    ptsNs + (int64_t)(i / mTimedChannels) * NS_PER_SEC / rate;
+            }
+        }
         mWrite.store(w + n, std::memory_order_release);
         return n;
     }
@@ -52,6 +60,37 @@ public:
         return n;
     }
 
+    // Timestamp and PCM are published together by the write cursor.
+    // The real-time callback never waits or allocates.
+    size_t readScheduled(int16_t *dst, size_t frames, int64_t startNs, int rate) {
+        const size_t channels = mTimedChannels;
+        size_t r = std::max(mRead.load(std::memory_order_relaxed),
+                            mDiscardBefore.load(std::memory_order_acquire));
+        const size_t w = mWrite.load(std::memory_order_acquire);
+        constexpr int64_t lateToleranceNs = 5'000'000;
+        memset(dst, 0, frames * channels * sizeof(int16_t));
+        size_t missed = 0;
+        for (size_t f = 0; f < frames && r != w; ++f) {
+            const int64_t deadline = startNs + (int64_t)f * NS_PER_SEC / rate;
+            while (r != w && mFramePts[(r % mCapacity) / channels] < deadline - lateToleranceNs) {
+                r += channels;
+                ++missed;
+            }
+            if (r == w) break;
+            const size_t i = r % mCapacity;
+            if (mFramePts[i / channels] > deadline) continue;
+            memcpy(dst + f * channels, mBuf.get() + i, channels * sizeof(int16_t));
+            r += channels;
+        }
+        mRead.store(r, std::memory_order_release);
+        return missed;
+    }
+
+    // Producer requests a flush; only the audio callback advances the read cursor.
+    void requestDiscard() {
+        mDiscardBefore.store(mWrite.load(std::memory_order_acquire), std::memory_order_release);
+    }
+
     // consumer: discard up to n oldest samples
     void skip(size_t n) {
         const size_t r = mRead.load(std::memory_order_relaxed);
@@ -64,6 +103,9 @@ public:
 private:
     const size_t mCapacity;
     std::unique_ptr<int16_t[]> mBuf;
+    const std::unique_ptr<int64_t[]> mFramePts;
+    const int mTimedChannels;
+    std::atomic<size_t> mDiscardBefore{0};
     std::atomic<size_t> mWrite{0};
     std::atomic<size_t> mRead{0};
 };
@@ -206,20 +248,27 @@ private:
 class TimelineBuffer {
 public:
     // cushion policy lives in mTracker; timeline reads mTracker.target() live
-    TimelineBuffer(int sampleRate, int channels, int staticCushionMs, int percentilePct)
+    TimelineBuffer(int sampleRate, int channels, int staticCushionMs, int percentilePct, bool scheduled = false)
         : mSampleRate(sampleRate),
           mChannels(channels),
           mTracker(sampleRate, channels, staticCushionMs, percentilePct),
+          mScheduled(scheduled),
           // ring can't be reallocated mid-stream: size for worst-case backlog, i.e. cap
           // of largest reachable cushion + one throttle window of overshoot (trims are
           // throttled), 2x slack
-          mRing(2 * capOf(mTracker.ceil()) + (size_t)sampleRate * TRIM_THROTTLE_MS / 1000 * channels) {}
+          mRing(scheduled ? (size_t)sampleRate * channels * 4
+                          : 2 * capOf(mTracker.ceil()) + (size_t)sampleRate * TRIM_THROTTLE_MS / 1000 * channels,
+                scheduled ? channels : 0) {}
 
     void noteOutputBufferFrames(int frames) { mTracker.noteOutputBufferFrames(frames); }
 
     // producer: push samples
     void write(const int16_t *pcm, size_t samples, int64_t ptsNs) {
         if (samples == 0) return;
+        if (mScheduled) {
+            if (ptsNs > 0) mRing.write(pcm, samples - samples % mChannels, ptsNs, mSampleRate);
+            return;
+        }
         // pts 0 = sender clock not NTP synced yet
         if (ptsNs == 0) {
             mRing.write(pcm, samples);
@@ -263,6 +312,11 @@ public:
         const size_t need = (size_t)frames * mChannels;
         const size_t tuned = mTracker.target();
         const int64_t now = monoNs();
+        if (mScheduled) {
+            if (mRing.readScheduled(out, frames, now, mSampleRate)) mMetrics.countDrop();
+            noteSignal(out, need);
+            return;
+        }
 
         // bound latency: cap tracks tuned cushion live so a calmed link sheds latency
         // without an underrun. each trim costs a glitch, so be conservative: trim only
@@ -306,13 +360,7 @@ public:
         }
 
         const size_t got = mRing.read(out, need);
-        // Inspect only actual samples before output gain, never underrun padding or sender silence.
-        for (size_t i = 0; i < got; ++i) {
-            if (out[i] > 8 || out[i] < -8) {
-                mSignalFrames.fetch_add((uint32_t)(got / mChannels), std::memory_order_relaxed);
-                break;
-            }
-        }
+        noteSignal(out, got);
         if (got < need) {
             memset(out + got, 0, (need - got) * sizeof(int16_t));
             mPriming = true;
@@ -332,6 +380,8 @@ public:
     // rebuild prebuffer cushion before resuming, e.g. after output stream restart;
     // must not run concurrently with read()
     void reprime() { mPriming = true; }
+
+    void flushScheduled() { mRing.requestDiscard(); }
 
     // drop buffered audio + rebuild cushion, so resume after pause doesn't play stale
     // tail; only while output callback is stopped (skip() is consumer-side)
@@ -355,6 +405,14 @@ public:
     }
 
 private:
+    void noteSignal(const int16_t *out, size_t samples) {
+        for (size_t i = 0; i < samples; ++i) {
+            if (out[i] > 8 || out[i] < -8) {
+                mSignalFrames.fetch_add((uint32_t)(samples / mChannels), std::memory_order_relaxed);
+                break;
+            }
+        }
+    }
 
     // latency ceiling for cushion: 2x, but never below TRIM_FLOOR_MS so tiny cushion
     // still gets slack before a trim (trim costs a glitch)
@@ -383,6 +441,7 @@ private:
     const int mSampleRate;
     const int mChannels;
     DelayTracker mTracker;               // owns cushion policy; read live each read()
+    const bool mScheduled;
     SpscRing mRing;
     TimelineMetrics mMetrics;
     std::atomic<uint32_t> mSignalFrames{0};

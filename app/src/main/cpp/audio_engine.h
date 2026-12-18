@@ -36,6 +36,9 @@ void audio_engine_on_format(AudioEngine *engine, int ct, int spf);
 /* begin or resume playout; false if stream fails to open; idempotent */
 bool audio_engine_start(AudioEngine *engine);
 
+/* discard buffered PCM on RAOP FLUSH, from the decoder producer thread */
+void audio_engine_flush_scheduled(AudioEngine *engine);
+
 /* pause playout, releases audio output devices while paused; idempotent */
 void audio_engine_pause(AudioEngine *engine);
 
@@ -49,7 +52,7 @@ bool audio_engine_get_debug(AudioEngine *engine, void *dst, size_t dstLen);
 void audio_engine_destroy(AudioEngine *engine);
 
 /* decode + play one encoded airplay packet; not concurrent with audio_engine_destroy */
-void audio_engine_decode(AudioEngine *engine, const uint8_t *data, int len, int ct, int64_t pts_ns);
+void audio_engine_decode(AudioEngine *engine, const uint8_t *data, int len, int ct, int64_t pts_ns, bool scheduled);
 
 #ifdef __cplusplus
 }
