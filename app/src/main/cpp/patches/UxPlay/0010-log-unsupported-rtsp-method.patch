@@ -1,0 +1,12 @@
+diff --git a/lib/raop.c b/lib/raop.c
+--- a/lib/raop.c
++++ b/lib/raop.c
+@@ -439,6 +439,8 @@ conn_request(void *ptr, http_request_t *request, http_response_t **response) {
+         } else if (!strcmp(method, "TEARDOWN")) {
+             handler = &raop_handler_teardown;
+         } else {
++            logger_log(raop->logger, LOGGER_ERR,
++                       "Unsupported AirPlay RTSP method %.32s (501)", method);
+             http_response_init(*response, protocol, 501, "Not Implemented");
+         }
+     } else if (!hls_request && !strcmp(protocol, "HTTP/1.1")) {
