@@ -48,6 +48,7 @@
     <string name="setting_scheduled_output_buffer_release">Синхронизация кадров с экраном</string>
     <string name="setting_audio_delay">Задержка аудио (мс)</string>
     <string name="setting_audio_auto_buffer">Автоматический аудиобуфер</string>
+    <string name="setting_raop_correction_threshold_ms">Порог коррекции RAOP (мс)</string>
     <string name="setting_audio_cushion_ms">Программный аудиобуфер (мс)</string>
     <string name="setting_oboe_buffer_frames">Аппаратный аудиобуфер (кадры)</string>
     <string name="setting_debug_overlay">Показывать статистику поверх видео</string>

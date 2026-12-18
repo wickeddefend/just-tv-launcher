@@ -17,10 +17,10 @@ static inline int64_t clockNs(clockid_t clock) {
 static inline int64_t monoNs() { return clockNs(CLOCK_MONOTONIC); }
 
 // Producer-side filter for measured time between handing a frame to Android and
-// its presentation. Median rejects individual jitter spikes; the update is slew-limited.
+// its presentation. Estimate continuously, but publish only at interval boundaries.
 class OutputDelayFilter {
 public:
-    bool observe(double milliseconds) {
+    bool observe(double milliseconds, int64_t nowNs, int thresholdMs) {
         if (!(milliseconds >= 0.0 && milliseconds <= 500.0)) return false;
         mSamples[mIndex] = static_cast<int32_t>(milliseconds * 1'000'000);
         mIndex = (mIndex + 1) % mSamples.size();
@@ -28,13 +28,22 @@ public:
         auto sorted = mSamples;
         std::sort(sorted.begin(), sorted.end());
         const int32_t median = sorted[sorted.size() / 2];
-        if (!mValid) {
-            mDelayNs = median;
-            mValid = true;
-        } else {
-            const int32_t change = (median - mDelayNs) / 4;
-            mDelayNs += std::clamp(change, -2'000'000, 2'000'000);
+        if (mNextReviewNs == 0) {
+            mEstimateNs = mDelayNs = median;
+            mNextReviewNs = nowNs + 15 * NS_PER_SEC;
+            return true;
         }
+
+        // Keep smoothing noisy measurements without moving the audio clock.
+        const int32_t change = (median - mEstimateNs) / 4;
+        mEstimateNs += std::clamp(change, -2'000'000, 2'000'000);
+        if (nowNs < mNextReviewNs) return false;
+
+        mNextReviewNs = nowNs + 15 * NS_PER_SEC;
+        const int32_t threshold = thresholdMs * 1'000'000;
+        const int32_t drift = mEstimateNs - mDelayNs;
+        if (drift >= -threshold && drift <= threshold) return false;
+        mDelayNs = mEstimateNs;
         return true;
     }
 
@@ -45,7 +54,8 @@ private:
     size_t mCount = 0;
     size_t mIndex = 0;
     int32_t mDelayNs = 0;
-    bool mValid = false;
+    int32_t mEstimateNs = 0;
+    int64_t mNextReviewNs = 0;
 };
 
 #endif  // AUDIO_TIME_H

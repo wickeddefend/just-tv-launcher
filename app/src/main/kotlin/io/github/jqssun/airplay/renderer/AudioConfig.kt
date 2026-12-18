@@ -13,4 +13,5 @@ data class AudioConfig(
     val realtimePriority: Boolean = true,
     val lowLatency: Boolean = true,
     val benchmarkLog: Boolean = false,
+    val raopCorrectionThresholdMs: Int = 20,
 )

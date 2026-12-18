@@ -119,6 +119,8 @@ internal class AirPlaySettings(private val panel: AirPlaySettingsPanel) {
                         i to activity.getString(R.string.audio_adaptive_value, percentile, names[i])
                     })
                 field(R.string.setting_audio_cushion_ms, Prefs.AUDIO_CUSHION_MS, numeric = true)
+                field(R.string.setting_raop_correction_threshold_ms, Prefs.RAOP_CORRECTION_THRESHOLD_MS,
+                    numeric = true, hint = { "1–250" }, display = { "$it ms" })
                 field(R.string.setting_oboe_buffer_frames, Prefs.OBOE_BUFFER_FRAMES, numeric = true)
             }
             developer.section(text(R.string.airplay_section_diagnostics)).apply {

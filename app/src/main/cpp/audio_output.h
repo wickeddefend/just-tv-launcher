@@ -105,7 +105,7 @@ public:
 
     // Called on the RAOP producer, never inside onAudioReady. The stream can
     // change on route loss, so sample under the same lock as open/close.
-    void samplePresentationDelay() {
+    void samplePresentationDelay(int thresholdMs) {
         std::unique_lock<std::mutex> lk(mLock, std::try_to_lock);
         if (!lk.owns_lock() || !mStream ||
             mStream->getAudioApi() != oboe::AudioApi::AAudio) return;
@@ -114,13 +114,10 @@ public:
         mNextDelaySampleNs = now + 125'000'000;
 
         const auto result = mStream->calculateLatencyMillis();
-        if (result && mDelayFilter.observe(result.value())) {
-            const int32_t estimate = mDelayFilter.delayNs();
-            mCallbacks->mPresentationDelayNs.store(estimate, std::memory_order_relaxed);
-            if (!mLoggedDelay) {
-                mLog->info("RAOP output delay estimate: %.1f ms", estimate / 1e6);
-                mLoggedDelay = true;
-            }
+        if (result && mDelayFilter.observe(result.value(), now, thresholdMs)) {
+            const int32_t applied = mDelayFilter.delayNs();
+            mCallbacks->mPresentationDelayNs.store(applied, std::memory_order_relaxed);
+            mLog->info("RAOP output delay applied: %.1f ms (threshold %d ms)", applied / 1e6, thresholdMs);
         }
     }
 
@@ -152,7 +149,6 @@ private:
     bool openLocked() {  // caller holds mLock
         mDelayFilter = {};
         mNextDelaySampleNs = 0;
-        mLoggedDelay = false;
         mCallbacks->mPresentationDelayNs.store(0, std::memory_order_relaxed);
         // see: https://developer.android.com/games/sdk/oboe/low-latency-audio
         oboe::AudioStreamBuilder b;
@@ -214,7 +210,6 @@ private:
     std::mutex mLock;                    // guards open/close
     OutputDelayFilter mDelayFilter;       // under mLock
     int64_t mNextDelaySampleNs = 0;
-    bool mLoggedDelay = false;
     int32_t mLastXrun = 0;               // debug-poll thread only
 };
 

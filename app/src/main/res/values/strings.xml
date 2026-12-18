@@ -179,6 +179,7 @@
         <item>Better Stability</item>
         <item>Best Stability</item>
     </string-array>
+    <string name="setting_raop_correction_threshold_ms">RAOP correction threshold (ms)</string>
     <string name="setting_audio_cushion_ms">Software audio buffer (ms)</string>
     <string name="setting_audio_cushion_ms_desc">Buffer to absorb network and decoder jitter: shorter duration means lower latency; longer duration means fewer glitches</string>
     <string name="setting_oboe_buffer_frames">Hardware output buffer (frames)</string>
