@@ -58,7 +58,7 @@ class AudioRenderer {
         NativeBridge.nativeServerAudioConfigure(
             serverHandle, config.cushionMs, config.percentilePct, config.oboeBufferFrames,
             config.forceSwAlac, config.forceSwAac, config.realtimePriority, config.lowLatency,
-            config.benchmarkLog, config.raopCorrectionThresholdMs)
+            config.benchmarkLog, config.raopCorrectionThresholdMs, config.raopPlayoutOffsetMs)
     }
 
     @Synchronized

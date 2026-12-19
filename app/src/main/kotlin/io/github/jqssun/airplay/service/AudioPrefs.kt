@@ -17,6 +17,7 @@ fun readAudioConfig(p: SharedPreferences) = AudioConfig(
     lowLatency = p[Prefs.LOW_LATENCY],
     benchmarkLog = p[Prefs.BENCHMARK_LOG],
     raopCorrectionThresholdMs = p[Prefs.RAOP_CORRECTION_THRESHOLD_MS],
+    raopPlayoutOffsetMs = p[Prefs.RAOP_PLAYOUT_OFFSET_MS],
 )
 
 fun SharedPreferences.audioConfigFlow(): Flow<AudioConfig> = observe(::readAudioConfig)

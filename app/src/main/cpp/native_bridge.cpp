@@ -383,12 +383,13 @@ JNIEXPORT jboolean JNICALL
 Java_io_github_jqssun_airplay_bridge_NativeBridge_nativeServerAudioConfigure(
         JNIEnv *env, jobject thiz, jlong handle, jint cushionMs, jint percentilePct,
         jint oboeBufferFrames, jboolean forceSwAlac, jboolean forceSwAac, jboolean realtimePriority,
-        jboolean lowLatency, jboolean benchmarkLog, jint raopCorrectionThresholdMs) {
+        jboolean lowLatency, jboolean benchmarkLog, jint raopCorrectionThresholdMs, jint raopPlayoutOffsetMs) {
     server_ctx_t *ctx = (server_ctx_t *)(intptr_t)handle;
     if (!ctx || !ctx->cb_ctx.audio_engine) return JNI_FALSE;
     return audio_engine_configure(ctx->cb_ctx.audio_engine, cushionMs, percentilePct,
                                   oboeBufferFrames, forceSwAlac, forceSwAac, realtimePriority,
-                                  lowLatency, benchmarkLog, raopCorrectionThresholdMs) ? JNI_TRUE : JNI_FALSE;
+                                  lowLatency, benchmarkLog, raopCorrectionThresholdMs,
+                                  raopPlayoutOffsetMs) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C"

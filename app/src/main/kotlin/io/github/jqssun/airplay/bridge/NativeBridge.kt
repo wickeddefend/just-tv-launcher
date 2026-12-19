@@ -42,7 +42,7 @@ object NativeBridge {
                                             oboeBufferFrames: Int, forceSwAlac: Boolean,
                                             forceSwAac: Boolean, realtimePriority: Boolean,
                                             lowLatency: Boolean, benchmarkLog: Boolean,
-                                            raopCorrectionThresholdMs: Int): Boolean
+                                            raopCorrectionThresholdMs: Int, raopPlayoutOffsetMs: Int): Boolean
     external fun nativeServerAudioStart(handle: Long): Boolean
     external fun nativeServerAudioStop(handle: Long)
     external fun nativeServerAudioSetClientGain(handle: Long, gain: Float)

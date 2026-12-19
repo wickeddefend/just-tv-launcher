@@ -40,6 +40,7 @@ struct AudioConfig {
     const bool lowLatency;       // low-latency decoder + oboe low-latency output
     const bool benchmarkLog;     // periodically log decoder stats
     const int raopCorrectionThresholdMs;
+    const int raopPlayoutOffsetMs;
 };
 
 struct CodecFormat {
@@ -160,7 +161,11 @@ struct AudioEngine {
             mOutputActive = mRunning ? mOutput->start() : false;
         }
 
-        if (scheduled && mOutput) mOutput->samplePresentationDelay(mApplied->raopCorrectionThresholdMs);
+        if (scheduled) {
+            // Shift the target, not the measured output latency.
+            ptsNs += static_cast<int64_t>(mApplied->raopPlayoutOffsetMs) * 1'000'000;
+            if (mOutput) mOutput->samplePresentationDelay(mApplied->raopCorrectionThresholdMs);
+        }
 
         const int ci = ctIndex(ct);
         const CodecFormat wantConfig = ci >= 0 ? mQueued[ci].load(std::memory_order_acquire) : CodecFormat{};
@@ -259,11 +264,12 @@ void audio_engine_set_default_stream_values(int sampleRate, int framesPerBurst) 
 bool audio_engine_configure(AudioEngine *engine, int cushionMs, int percentilePct,
                             int oboeBufferFrames, bool forceSwAlac, bool forceSwAac,
                             bool realtimePriority, bool lowLatency, bool benchmarkLog,
-                            int raopCorrectionThresholdMs) {
+                            int raopCorrectionThresholdMs, int raopPlayoutOffsetMs) {
     if (!engine) return false;
     return engine->configure({cushionMs, percentilePct, oboeBufferFrames, forceSwAlac, forceSwAac,
                               realtimePriority, lowLatency, benchmarkLog,
-                              std::clamp(raopCorrectionThresholdMs, 1, 250)});
+                              std::clamp(raopCorrectionThresholdMs, 1, 250),
+                              std::clamp(raopPlayoutOffsetMs, -250, 250)});
 }
 
 void audio_engine_set_client_gain(AudioEngine *engine, float gain) {

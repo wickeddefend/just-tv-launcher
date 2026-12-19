@@ -87,6 +87,7 @@ object Prefs {
     val AUDIO_AUTO_BUFFER = bool("audio_auto_buffer", true)
     // fixed cushion ms, used only when AUDIO_AUTO_BUFFER is off
     val AUDIO_CUSHION_MS = int("audio_cushion_ms", 40, 1..1000)
+    val RAOP_PLAYOUT_OFFSET_MS = int("raop_playout_offset_ms", 0, -250..250)
     val RAOP_CORRECTION_THRESHOLD_MS = int("raop_correction_threshold_ms", 20, 1..250)
     // slider step 0..4 mapping to arrival-delay percentile the cushion targets;
     // lower = less latency, higher = more stable
