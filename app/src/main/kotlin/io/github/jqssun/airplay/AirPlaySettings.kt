@@ -91,10 +91,11 @@ internal class AirPlaySettings(private val panel: AirPlaySettingsPanel) {
             toggle(R.string.setting_sw_alac, Prefs.FORCE_SW_ALAC)
             toggle(R.string.setting_sw_aac, Prefs.FORCE_SW_AAC)
             toggle(R.string.setting_sync_client_volume, Prefs.SYNC_CLIENT_VOLUME)
-            choose(R.string.setting_raop_playout_offset_ms, Prefs.RAOP_PLAYOUT_OFFSET_MS,
-                listOf(-150, -100, -75, -50, -25, 0, 25, 50, 75, 100, 150).map {
-                    it to activity.getString(R.string.airplay_signed_ms, it)
-                }, customHint = text(R.string.setting_raop_playout_offset_hint))
+            val offset = Prefs.RAOP_PLAYOUT_OFFSET_MS
+            val label = text(R.string.setting_raop_playout_offset_ms)
+            slider(label, offset.range.first, offset.range.last, 10, prefs[offset], { value ->
+                activity.getString(R.string.airplay_row_value, label, activity.getString(R.string.airplay_signed_ms, value))
+            }) { value -> offset.write(prefs, value) }
         }
 
         content.advanced(text(R.string.section_developer)) { developer ->

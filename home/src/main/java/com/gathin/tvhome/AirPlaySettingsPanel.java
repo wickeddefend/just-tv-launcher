@@ -8,6 +8,7 @@ import android.view.View;
 import android.view.WindowManager;
 import android.widget.EditText;
 import android.widget.LinearLayout;
+import android.widget.SeekBar;
 import android.widget.Switch;
 import android.widget.TextView;
 
@@ -72,6 +73,43 @@ public final class AirPlaySettingsPanel {
         row.setOnClickListener(v -> onClick.run());
         parent.addView(row);
         return row;
+    }
+
+    public void slider(CharSequence label, int min, int max, int step, int value,
+                       java.util.function.IntFunction<CharSequence> display,
+                       java.util.function.IntConsumer onChange) {
+        LinearLayout row = new LinearLayout(activity);
+        row.setOrientation(LinearLayout.VERTICAL);
+        row.setBackgroundResource(R.drawable.settings_choice_bg);
+        row.setAddStatesFromChildren(true);
+        row.setPadding(dp(18), dp(10), dp(18), dp(4));
+
+        TextView title = new TextView(activity, null, 0, R.style.SettingsFieldLabel);
+        title.setPadding(0, 0, 0, 0);
+        title.setText(display.apply(value));
+        title.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);
+        row.addView(title, new LinearLayout.LayoutParams(-1, -2));
+
+        SeekBar bar = new SeekBar(activity);
+        bar.setFocusable(true);
+        bar.setContentDescription(label);
+        bar.setMax((max - min) / step);
+        bar.setProgress(Math.round((value - min) / (float) step));
+        bar.setKeyProgressIncrement(1);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar view, int progress, boolean fromUser) {
+                if (!fromUser) return;
+                int next = min + progress * step;
+                title.setText(display.apply(next));
+                onChange.accept(next);
+            }
+            @Override public void onStartTrackingTouch(SeekBar view) {}
+            @Override public void onStopTrackingTouch(SeekBar view) {}
+        });
+        row.addView(bar, new LinearLayout.LayoutParams(-1, dp(36)));
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(-1, -2);
+        params.bottomMargin = dp(6);
+        parent.addView(row, params);
     }
 
     public void choices(CharSequence title, CharSequence[] labels, int selected,

@@ -180,7 +180,6 @@
         <item>Best Stability</item>
     </string-array>
     <string name="setting_raop_playout_offset_ms">AirPlay audio sync offset</string>
-    <string name="setting_raop_playout_offset_hint">−250 to +250 ms. Negative plays earlier; positive plays later.</string>
     <string name="airplay_signed_ms">%1$+d ms</string>
     <string name="setting_raop_correction_threshold_ms">RAOP correction threshold (ms)</string>
     <string name="setting_audio_cushion_ms">Software audio buffer (ms)</string>
