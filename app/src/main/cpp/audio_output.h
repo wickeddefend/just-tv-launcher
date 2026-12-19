@@ -8,6 +8,7 @@
 
 #include "log_sink.h"
 #include "timeline_buffer.h"
+#include <android/log.h>
 
 class AudioOutput;
 
@@ -107,17 +108,41 @@ public:
     // change on route loss, so sample under the same lock as open/close.
     void samplePresentationDelay(int thresholdMs) {
         std::unique_lock<std::mutex> lk(mLock, std::try_to_lock);
-        if (!lk.owns_lock() || !mStream ||
-            mStream->getAudioApi() != oboe::AudioApi::AAudio) return;
+        if (!lk.owns_lock() || !mStream) return;
+        if (mStream->getAudioApi() != oboe::AudioApi::AAudio) {
+            if (!mDelayReported) {
+                mDelayReported = true;
+                __android_log_print(ANDROID_LOG_WARN, "JustTVRaopSync",
+                                    "RAOP delay: backend=OpenSL ES measurement=unavailable applied=0 ms");
+            }
+            return;
+        }
         const int64_t now = monoNs();
         if (now < mNextDelaySampleNs) return;
         mNextDelaySampleNs = now + 125'000'000;
+        if (mDelayReportAtNs == 0) mDelayReportAtNs = now + 3 * NS_PER_SEC;
 
         const auto result = mStream->calculateLatencyMillis();
-        if (result && mDelayFilter.observe(result.value(), now, thresholdMs)) {
-            const int32_t applied = mDelayFilter.delayNs();
-            mCallbacks->mPresentationDelayNs.store(applied, std::memory_order_relaxed);
-            mLog->info("RAOP output delay applied: %.1f ms (threshold %d ms)", applied / 1e6, thresholdMs);
+        const bool applied = result && mDelayFilter.observe(result.value(), now, thresholdMs);
+        if (applied) {
+            const int32_t delay = mDelayFilter.delayNs();
+            mCallbacks->mPresentationDelayNs.store(delay, std::memory_order_relaxed);
+            mLog->info("RAOP output delay applied: %.1f ms (threshold %d ms)", delay / 1e6, thresholdMs);
+        }
+        if (applied || (!mDelayReported && now >= mDelayReportAtNs)) {
+            mDelayReported = true;
+            const double delayMs = mDelayFilter.delayNs() / 1e6;
+            if (result) {
+                const double measuredMs = result.value();
+                const bool valid = measuredMs >= 0.0 && measuredMs <= 500.0;
+                __android_log_print(ANDROID_LOG_WARN, "JustTVRaopSync",
+                                    "RAOP delay: backend=AAudio measurement=%.1f ms applied=%.1f ms status=%s",
+                                    measuredMs, delayMs, applied ? "applied" : valid ? "collecting" : "out-of-range");
+            } else {
+                __android_log_print(ANDROID_LOG_WARN, "JustTVRaopSync",
+                                    "RAOP delay: backend=AAudio measurement=%s applied=%.1f ms",
+                                    oboe::convertToText(result.error()), delayMs);
+            }
         }
     }
 
@@ -149,6 +174,8 @@ private:
     bool openLocked() {  // caller holds mLock
         mDelayFilter = {};
         mNextDelaySampleNs = 0;
+        mDelayReportAtNs = 0;
+        mDelayReported = false;
         mCallbacks->mPresentationDelayNs.store(0, std::memory_order_relaxed);
         // see: https://developer.android.com/games/sdk/oboe/low-latency-audio
         oboe::AudioStreamBuilder b;
@@ -210,6 +237,8 @@ private:
     std::mutex mLock;                    // guards open/close
     OutputDelayFilter mDelayFilter;       // under mLock
     int64_t mNextDelaySampleNs = 0;
+    int64_t mDelayReportAtNs = 0;
+    bool mDelayReported = false;
     int32_t mLastXrun = 0;               // debug-poll thread only
 };
 
