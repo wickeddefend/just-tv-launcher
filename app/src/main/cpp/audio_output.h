@@ -32,7 +32,16 @@ public:
     oboe::DataCallbackResult onAudioReady(oboe::AudioStream *, void *audioData,
                                           int32_t numFrames) override {
         auto *out = static_cast<int16_t *>(audioData);
-        mTimeline->read(out, numFrames, mPresentationDelayNs.load(std::memory_order_relaxed));
+        ScheduledFrameMark mark;
+        const bool armed = mProbeState.load(std::memory_order_acquire) == ProbeState::Armed;
+        mTimeline->read(out, numFrames, mPresentationDelayNs.load(std::memory_order_relaxed),
+                        armed ? &mark : nullptr);
+        if (mark.ptsNs != 0) {
+            mProbeFrame = mWrittenFrames + mark.index;
+            mProbePtsNs = mark.ptsNs;
+            mProbeState.store(ProbeState::Ready, std::memory_order_release);
+        }
+        mWrittenFrames += numFrames;
 
         const float gain = mClientGain.load(std::memory_order_relaxed);
         if (gain < 1.0f) {
@@ -53,6 +62,13 @@ private:
     std::atomic<float> mClientGain{1.0f};
     std::atomic<int32_t> mPresentationDelayNs{0};
     std::weak_ptr<AudioOutput> mOwner;
+
+    // One hand-off per probe. No timestamp query, locking or logging in the callback.
+    enum class ProbeState { Idle, Armed, Ready };
+    std::atomic<ProbeState> mProbeState{ProbeState::Idle};
+    int64_t mWrittenFrames = 0; // callback only, except before stream start
+    int64_t mProbeFrame = 0;
+    int64_t mProbePtsNs = 0;
 };
 
 /*
@@ -122,6 +138,7 @@ public:
         mNextDelaySampleNs = now + 125'000'000;
         if (mDelayReportAtNs == 0) mDelayReportAtNs = now + 3 * NS_PER_SEC;
 
+        sampleFrameTiming(now);
         const auto result = mStream->calculateLatencyMillis();
         const bool applied = result && mDelayFilter.observe(result.value(), now, thresholdMs);
         if (applied) {
@@ -162,6 +179,35 @@ public:
 private:
     friend class OboeCallbacks;
 
+    void sampleFrameTiming(int64_t now) {
+        using State = OboeCallbacks::ProbeState;
+        if (mProbeAtNs == 0) mProbeAtNs = now + 2 * NS_PER_SEC;
+        const auto state = mCallbacks->mProbeState.load(std::memory_order_acquire);
+        if (state == State::Idle && now >= mProbeAtNs) {
+            mCallbacks->mProbeState.store(State::Armed, std::memory_order_release);
+        } else if (state == State::Ready) {
+            int64_t position = 0, timestampNs = 0;
+            const auto result = mStream->getTimestamp(CLOCK_MONOTONIC, &position, &timestampNs);
+            const int64_t frame = mCallbacks->mProbeFrame;
+            if (result == oboe::Result::OK && timestampNs > 0 && position >= frame &&
+                position - frame <= mSampleRate) {
+                const int64_t pts = mCallbacks->mProbePtsNs;
+                const int64_t presented = timestampNs - (position - frame) * NS_PER_SEC / mSampleRate;
+                __android_log_print(ANDROID_LOG_WARN, "JustTVRaopSync",
+                                    "RAOP frame: frame=%lld expected_ns=%lld audio_ns=%lld late_ms=%.2f",
+                                    (long long)frame, (long long)pts, (long long)presented,
+                                    (presented - pts) / 1e6);
+            } else if (now < mProbeAtNs + 4 * NS_PER_SEC) {
+                return;
+            } else {
+                __android_log_print(ANDROID_LOG_WARN, "JustTVRaopSync",
+                                    "RAOP frame: timestamp unavailable (%s)", oboe::convertToText(result));
+            }
+            mCallbacks->mProbeState.store(State::Idle, std::memory_order_release);
+            mProbeAtNs = now + 5 * NS_PER_SEC;
+        }
+    }
+
     // oboe error thread, on device loss: reopen and restart unless tearing down
     void reopenAfterError() {
         std::lock_guard<std::mutex> lk(mLock);
@@ -176,6 +222,9 @@ private:
         mNextDelaySampleNs = 0;
         mDelayReportAtNs = 0;
         mDelayReported = false;
+        mProbeAtNs = 0;
+        mCallbacks->mWrittenFrames = 0;
+        mCallbacks->mProbeState.store(OboeCallbacks::ProbeState::Idle, std::memory_order_relaxed);
         mCallbacks->mPresentationDelayNs.store(0, std::memory_order_relaxed);
         // see: https://developer.android.com/games/sdk/oboe/low-latency-audio
         oboe::AudioStreamBuilder b;
@@ -239,6 +288,7 @@ private:
     int64_t mNextDelaySampleNs = 0;
     int64_t mDelayReportAtNs = 0;
     bool mDelayReported = false;
+    int64_t mProbeAtNs = 0;
     int32_t mLastXrun = 0;               // debug-poll thread only
 };
 

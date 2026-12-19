@@ -15,6 +15,11 @@
  * lock-free SPSC ring of int16 samples (interleaved frames); positions are
  * non-wrapping 64-bit counters so empty/full are unambiguous without spare slot
  */
+struct ScheduledFrameMark {
+    int64_t ptsNs = 0;
+    int32_t index = 0;
+};
+
 class SpscRing {
 public:
     explicit SpscRing(size_t capacitySamples, int timedChannels = 0)
@@ -62,7 +67,8 @@ public:
 
     // Timestamp and PCM are published together by the write cursor.
     // The real-time callback never waits or allocates.
-    size_t readScheduled(int16_t *dst, size_t frames, int64_t startNs, int rate) {
+    size_t readScheduled(int16_t *dst, size_t frames, int64_t startNs, int rate,
+                         ScheduledFrameMark *mark = nullptr) {
         const size_t channels = mTimedChannels;
         size_t r = std::max(mRead.load(std::memory_order_relaxed),
                             mDiscardBefore.load(std::memory_order_acquire));
@@ -80,6 +86,10 @@ public:
             const size_t i = r % mCapacity;
             // Rounding at 44.1 kHz or tiny clock slews must not create one-frame gaps.
             if (mFramePts[i / channels] > deadline + NS_PER_SEC / (2 * rate)) continue;
+            if (mark && mark->ptsNs == 0) {
+                *mark = {mFramePts[i / channels], static_cast<int32_t>(f)};
+                mark = nullptr;
+            }
             memcpy(dst + f * channels, mBuf.get() + i, channels * sizeof(int16_t));
             r += channels;
         }
@@ -317,14 +327,15 @@ public:
     }
 
     // consumer: pop frames*channels samples into out, silence-padded on underrun
-    void read(int16_t *out, int32_t frames, int64_t presentationDelayNs = 0) {
+    void read(int16_t *out, int32_t frames, int64_t presentationDelayNs = 0,
+              ScheduledFrameMark *mark = nullptr) {
         const size_t need = (size_t)frames * mChannels;
         const size_t tuned = mTracker.target();
         const int64_t now = monoNs();
         if (mScheduled) {
             // Compare sender deadlines with when this callback's PCM will be heard.
             const int64_t blockStart = mRenderClock.nextBlock(now, frames, mSampleRate);
-            if (mRing.readScheduled(out, frames, blockStart + presentationDelayNs, mSampleRate)) {
+            if (mRing.readScheduled(out, frames, blockStart + presentationDelayNs, mSampleRate, mark)) {
                 mMetrics.countDrop();
             }
             noteSignal(out, need);
